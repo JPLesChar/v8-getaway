@@ -2,7 +2,7 @@
 
 A retro-arcade grid getaway game built with pure HTML5 Canvas, JavaScript, and the Web Audio API. Pilot a 1970s widebody muscle coupe through downtown streets and highway overpasses, grab stolen cash stacks, trigger NOS canisters to turn the tables on pursuing patrol units, and clear escalating Heat levels.
 
-**Play Live:** `https://jpleschar.github.io/v8-getaway/`
+**Play Live:** https://jpleschar.github.io/v8-getaway/
 
 ---
 
