@@ -15,7 +15,7 @@ const btnMute = document.getElementById('btn-mute');
 // Compact Grid Constants (21 cols x 23 rows @ 22px = 462 x 506) for larger cars & tighter pacing
 const TILE = 22;
 const COLS = 21;
-const ROWS = 23;
+const ROWS = 21;
 
 // Tile Legend:
 // '#' = City Block / Overpass Barrier
