@@ -682,22 +682,6 @@ function updatePlayer() {
     playTireScreech(1.0);
   }
 
-  // Replace this block inside updatePlayer():
-  const distToCenter = Math.hypot(player.x - cx, player.y - cy);
-  if (player.nextDir !== player.dir && distToCenter <= 8.0) {
-    const targetC = col + player.nextDir.x;
-    const targetR = row + player.nextDir.y;
-    if (isWalkable(targetC, targetR, false, false)) {
-      player.x = cx;
-      player.y = cy;
-      player.dir = player.nextDir;
-      skidMarks.push({ x: cx, y: cy, alpha: 0.45 });
-      playTireScreech(0.8);
-    }
-  }
-
-  // Keep the rest of updatePlayer() below unchanged (activeSpeed, nextX/nextY, pickups...)
-
   const distToCenter = Math.hypot(player.x - cx, player.y - cy);
   if (player.nextDir !== player.dir && distToCenter <= 4.5) {
     const targetC = col + player.nextDir.x;
