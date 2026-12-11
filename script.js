@@ -1012,47 +1012,113 @@ function drawMuscleCar() {
   ctx.translate(player.x, player.y);
   ctx.rotate(player.dir.angle);
 
-  const beamGrad = ctx.createLinearGradient(7, 0, 32, 0);
-  beamGrad.addColorStop(0, 'rgba(255, 243, 176, 0.35)');
+  // Quad Headlight Beams
+  const beamGrad = ctx.createLinearGradient(8, 0, 34, 0);
+  beamGrad.addColorStop(0, 'rgba(255, 243, 176, 0.38)');
   beamGrad.addColorStop(1, 'rgba(255, 243, 176, 0)');
   ctx.fillStyle = beamGrad;
   ctx.beginPath();
-  ctx.moveTo(7, -4);
-  ctx.lineTo(32, -11);
-  ctx.lineTo(32, 11);
-  ctx.lineTo(7, 4);
+  ctx.moveTo(8, -4.5);
+  ctx.lineTo(34, -12);
+  ctx.lineTo(34, 12);
+  ctx.lineTo(8, 4.5);
   ctx.closePath();
   ctx.fill();
 
+  // Twin Cyan NOS Exhaust Flames
   if (nosTimer > 0) {
-    const flameLen = 7 + (animTick % 4) * 2.5;
+    const flameLen = 6 + (animTick % 4) * 2.5;
     ctx.fillStyle = '#00f5d4';
     ctx.beginPath();
-    ctx.moveTo(-8, -3);
-    ctx.lineTo(-8 - flameLen, 0);
-    ctx.lineTo(-8, 3);
+    ctx.moveTo(-8.5, -3.5);
+    ctx.lineTo(-8.5 - flameLen, -2);
+    ctx.lineTo(-8.5, -0.8);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(-8.5, 0.8);
+    ctx.lineTo(-8.5 - flameLen, 2);
+    ctx.lineTo(-8.5, 3.5);
     ctx.closePath();
     ctx.fill();
   }
 
+  // Wide Tires Tucked Under Flared Arches
   ctx.fillStyle = '#05070a';
-  ctx.fillRect(-6, -6.5, 4, 13);
   ctx.fillRect(2, -6.5, 4, 13);
+  ctx.fillRect(-6.5, -6.8, 4.5, 13.6);
 
-  ctx.fillStyle = nosTimer > 0 ? '#ff9f1c' : '#f77f00';
-  ctx.fillRect(-8, -5.5, 16, 11);
+  // Sculpted 1970s Widebody Muscle Coupe Silhouette (Facing +X)
+  ctx.fillStyle = nosTimer > 0 ? '#ff9f1c' : '#ff7b00';
+  ctx.strokeStyle = '#ffb703';
+  ctx.lineWidth = 0.75;
+  ctx.beginPath();
+  ctx.moveTo(8.5, -4.8);   // Front right corner
+  ctx.lineTo(7, -5.6);     // Front fender flare
+  ctx.lineTo(2, -5.6);
+  ctx.lineTo(0, -4.8);     // Tapered door waist
+  ctx.lineTo(-4.5, -6);    // Rear quarter hip kick-up
+  ctx.lineTo(-8.5, -5.6);  // Rear tail corner
+  ctx.lineTo(-8.5, 5.6);
+  ctx.lineTo(-4.5, 6);
+  ctx.lineTo(0, 4.8);
+  ctx.lineTo(2, 5.6);
+  ctx.lineTo(7, 5.6);
+  ctx.lineTo(8.5, 4.8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
 
-  ctx.fillStyle = '#111827';
-  ctx.fillRect(-7, -2.5, 14, 1.6);
-  ctx.fillRect(-7, 0.9, 14, 1.6);
+  // Front Chrome Bumper & Recessed Split Grille with Quad Headlights
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(8, -4.6, 1, 9.2);
+  ctx.fillStyle = '#0b0f17';
+  ctx.fillRect(7, -4.4, 1.2, 8.8);
+  ctx.fillStyle = '#fff3b0';
+  ctx.fillRect(7.2, -4, 0.9, 1.1);
+  ctx.fillRect(7.2, -2.5, 0.9, 1.1);
+  ctx.fillRect(7.2, 1.4, 0.9, 1.1);
+  ctx.fillRect(7.2, 2.9, 0.9, 1.1);
 
+  // Satin-Black Hood & Dual Scoop Intakes
+  ctx.fillStyle = '#141923';
+  ctx.fillRect(2.2, -3.5, 4.6, 7);
+  ctx.fillStyle = '#273244';
+  ctx.fillRect(3, -2.5, 3.2, 1.6);
+  ctx.fillRect(3, 0.9, 3.2, 1.6);
+  ctx.fillStyle = '#ff0055';
+  ctx.fillRect(5.6, -2.3, 0.6, 1.2);
+  ctx.fillRect(5.6, 1.1, 0.6, 1.2);
+
+  // Raked Windshield
   ctx.fillStyle = '#90e0ef';
-  ctx.fillRect(1, -4, 3, 8);
+  ctx.beginPath();
+  ctx.moveTo(2.1, -4);
+  ctx.lineTo(2.1, 4);
+  ctx.lineTo(0.3, 3.4);
+  ctx.lineTo(0.3, -3.4);
+  ctx.closePath();
+  ctx.fill();
+
+  // Rear Window Louvers
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-5.6, -3.4, 2.4, 6.8);
   ctx.fillStyle = '#1e293b';
-  ctx.fillRect(-6, -4, 3, 8);
+  ctx.fillRect(-5.3, -3.2, 0.5, 6.4);
+  ctx.fillRect(-4.4, -3.2, 0.5, 6.4);
+  ctx.fillRect(-3.5, -3.2, 0.5, 6.4);
+
+  // Decklid Wing Spoiler & Full-Width Red Taillights
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(-7.7, -5.6, 1.1, 11.2);
+  ctx.fillStyle = '#ff0055';
+  ctx.fillRect(-8.4, -4.6, 0.8, 3.8);
+  ctx.fillRect(-8.4, 0.8, 0.8, 3.8);
 
   ctx.restore();
 }
+
 
 function drawCruiser(cruiser) {
   ctx.save();
