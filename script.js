@@ -57,20 +57,95 @@ const LEVEL_TEMPLATE = [
   "############################"
 ];
 
-// Web Audio Retro Synthesizer
+// Web Audio Retro Synthesizer (SFX + Continuous Engine Rumble + Proximity Siren)
 let audioCtx = null;
 let isMuted = localStorage.getItem('muscle_heist_muted') === 'true';
+let noiseBuffer = null;
+
+const synth = {
+  ready: false,
+  engineOsc: null,
+  engineFilter: null,
+  engineGain: null,
+  sirenOsc: null,
+  sirenGain: null,
+  sirenPhase: 0,
+  lastScreechTime: 0
+};
 
 function updateMuteUI() {
   btnMute.textContent = isMuted ? 'SOUND: OFF' : 'SOUND: ON';
 }
 updateMuteUI();
 
+function createNoiseBuffer(ctx) {
+  const length = ctx.sampleRate * 0.35;
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  return buffer;
+}
+
+function setupContinuousLoops(ctx) {
+  // 1. Subtle low-pass engine rumble
+  const engineOsc = ctx.createOscillator();
+  const engineFilter = ctx.createBiquadFilter();
+  const engineGain = ctx.createGain();
+
+  engineOsc.type = 'sawtooth';
+  engineOsc.frequency.value = 42;
+
+  engineFilter.type = 'lowpass';
+  engineFilter.frequency.value = 135;
+
+  engineGain.gain.value = 0.0001;
+
+  engineOsc.connect(engineFilter);
+  engineFilter.connect(engineGain);
+  engineGain.connect(ctx.destination);
+  engineOsc.start();
+
+  // 2. Proximity police siren wail
+  const sirenOsc = ctx.createOscillator();
+  const sirenGain = ctx.createGain();
+
+  sirenOsc.type = 'triangle';
+  sirenOsc.frequency.value = 620;
+  sirenGain.gain.value = 0.0001;
+
+  sirenOsc.connect(sirenGain);
+  sirenGain.connect(ctx.destination);
+  sirenOsc.start();
+
+  noiseBuffer = createNoiseBuffer(ctx);
+
+  synth.engineOsc = engineOsc;
+  synth.engineFilter = engineFilter;
+  synth.engineGain = engineGain;
+  synth.sirenOsc = sirenOsc;
+  synth.sirenGain = sirenGain;
+  synth.ready = true;
+}
+
+function silenceContinuousLoops() {
+  if (!synth.ready || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  synth.engineGain.gain.setTargetAtTime(0.0001, now, 0.05);
+  synth.sirenGain.gain.setTargetAtTime(0.0001, now, 0.05);
+}
+
 function initAudio() {
   if (!audioCtx) {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    audioCtx = new AudioContextClass();
   }
-  if (audioCtx.state === 'suspended') {
+  if (!synth.ready && audioCtx) {
+    setupContinuousLoops(audioCtx);
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
     audioCtx.resume();
   }
 }
@@ -79,7 +154,9 @@ function toggleMute() {
   isMuted = !isMuted;
   localStorage.setItem('muscle_heist_muted', isMuted);
   updateMuteUI();
-  if (!isMuted) {
+  if (isMuted) {
+    silenceContinuousLoops();
+  } else {
     initAudio();
     playTone(520, 0.08, 'square', 780);
   }
@@ -108,13 +185,87 @@ function playTone(freq, duration, type = 'square', slideTo = null, volume = 0.09
   osc.stop(now + duration);
 }
 
+function playTireScreech(intensity = 1) {
+  if (isMuted || !audioCtx || !noiseBuffer) return;
+  const nowMs = performance.now();
+  if (nowMs - synth.lastScreechTime < 140) return;
+  synth.lastScreechTime = nowMs;
+
+  const now = audioCtx.currentTime;
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer;
+
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(1550, now);
+  filter.frequency.exponentialRampToValueAtTime(1180, now + 0.11);
+  filter.Q.value = 6.5;
+
+  const gain = audioCtx.createGain();
+  const peak = Math.min(0.05, 0.025 * intensity);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(peak, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.12);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  src.start(now);
+  src.stop(now + 0.13);
+}
+
+function updateContinuousAudio() {
+  if (!synth.ready || !audioCtx || isMuted || audioCtx.state !== 'running') return;
+  if (gameState !== 'PLAYING') {
+    silenceContinuousLoops();
+    return;
+  }
+
+  const now = audioCtx.currentTime;
+
+  // Engine rumble scales gently with NOS boost and heat level
+  const basePitch = 40 + (heat - 1) * 2.5 + (nosTimer > 0 ? 18 : 6);
+  const rumblePulse = Math.sin(animTick * 0.45) * 2.2;
+  synth.engineOsc.frequency.setTargetAtTime(Math.max(32, basePitch + rumblePulse), now, 0.04);
+  synth.engineFilter.frequency.setTargetAtTime(nosTimer > 0 ? 195 : 135, now, 0.05);
+  synth.engineGain.gain.setTargetAtTime(nosTimer > 0 ? 0.028 : 0.018, now, 0.06);
+
+  // Proximity siren based on closest active patrol cruiser
+  let closestDistTiles = Infinity;
+  for (let i = 0; i < cruisers.length; i++) {
+    const c = cruisers[i];
+    if (c.inGarage || c.wrecked) continue;
+    const dist = Math.hypot(player.x - c.x, player.y - c.y) / TILE;
+    if (dist < closestDistTiles) {
+      closestDistTiles = dist;
+    }
+  }
+
+  // Siren fades in inside 9 tiles (~144 px) and peaks near 2 tiles
+  const maxSirenRange = 9;
+  if (closestDistTiles < maxSirenRange) {
+    const proximity = Math.max(0, Math.min(1, 1 - (closestDistTiles - 1.5) / (maxSirenRange - 1.5)));
+    const wailRate = nosTimer > 0 ? 0.07 : 0.11;
+    synth.sirenPhase += wailRate;
+    const wailFreq = 610 + Math.sin(synth.sirenPhase) * 165;
+    const targetSirenGain = proximity * (nosTimer > 0 ? 0.016 : 0.032);
+
+    synth.sirenOsc.frequency.setTargetAtTime(wailFreq, now, 0.03);
+    synth.sirenGain.gain.setTargetAtTime(Math.max(0.0001, targetSirenGain), now, 0.05);
+  } else {
+    synth.sirenGain.gain.setTargetAtTime(0.0001, now, 0.08);
+  }
+}
+
+
 // Directions
 const DIRS = {
-  NONE:  { x: 0,  y: 0,  angle: 0 },
-  UP:    { x: 0,  y: -1, angle: -Math.PI / 2 },
-  DOWN:  { x: 0,  y: 1,  angle: Math.PI / 2 },
-  LEFT:  { x: -1, y: 0,  angle: Math.PI },
-  RIGHT: { x: 1,  y: 0,  angle: 0 }
+  NONE: { x: 0, y: 0, angle: 0 },
+  UP: { x: 0, y: -1, angle: -Math.PI / 2 },
+  DOWN: { x: 0, y: 1, angle: Math.PI / 2 },
+  LEFT: { x: -1, y: 0, angle: Math.PI },
+  RIGHT: { x: 1, y: 0, angle: 0 }
 };
 
 // Game State
@@ -503,7 +654,7 @@ function updatePlayer() {
 
     // Spawn Contraband Bonus at 70 and 170 loot collected
     if ((lootCollected === 70 && !contraband.spawnedFirst) ||
-        (lootCollected === 170 && !contraband.spawnedSecond)) {
+      (lootCollected === 170 && !contraband.spawnedSecond)) {
       if (lootCollected === 70) contraband.spawnedFirst = true;
       else contraband.spawnedSecond = true;
       contraband.active = true;
