@@ -12,16 +12,23 @@ const overlayTitle = document.getElementById('overlay-title');
 const overlaySub = document.getElementById('overlay-sub');
 const btnMute = document.getElementById('btn-mute');
 
-// Compact Grid Constants (21 cols x 23 rows @ 22px = 462 x 506) for larger cars & tighter pacing
-// Simplified 17 cols x 19 rows @ 26px = 442 x 494 (larger cars, no double dot strips)
+// Grid Constants (17 cols x 19 rows @ 26px = 442 x 494)
 const TILE = 26;
 const COLS = 17;
 const ROWS = 19;
 
+// Tile Legend:
+// '#' = City Block / Overpass Barrier
+// '.' = Stolen Cash Stack
+// 'o' = NOS Canister
+// 'b' = Police Radio Beacon (opens Precinct Garage for ally backup)
+// ' ' = Open Road / Tunnel
+// '=' = Gangster Hideout Gate
+// 'P' = Police Precinct Gate (second garage)
 const MAPS = {
   downtown: [
     "#################",
-    "#...#.......#...#",
+    "# ...#.......#... #",
     "#.o.#.#####.#.o.#",
     "#.......#.......#",
     "#.###.#.#.#.###.#",
@@ -36,13 +43,13 @@ const MAPS = {
     "#.......P.......#",
     "#.o.###.#.###.o.#",
     "#...#.......#...#",
-    "#################",
-    "#################",
+    "#.###.#.#.#.###.#",
+    "#.......#.......#",
     "#################"
   ],
   overpass: [
     "#################",
-    "#.....#...#.....#",
+    "# .....#...#..... #",
     "#.o##.#.#.#.##o.#",
     "#.......#.......#",
     "#.###.#####.###.#",
@@ -57,8 +64,8 @@ const MAPS = {
     "#.......P.......#",
     "#.o.#.#####.#.o.#",
     "#...#.......#...#",
-    "#################",
-    "#################",
+    "###.#.#.#.#.#.###",
+    "#.......#.......#",
     "#################"
   ]
 };
@@ -258,7 +265,7 @@ function updateContinuousAudio() {
     }
   }
 
-  const maxSirenRange = 7.5;
+  const maxSirenRange = 6.5;
   if (closestDistTiles < maxSirenRange) {
     const proximity = Math.max(0, Math.min(1, 1 - (closestDistTiles - 1.2) / (maxSirenRange - 1.2)));
     const wailRate = nosTimer > 0 ? 0.07 : 0.1;
@@ -305,22 +312,22 @@ let skidMarks = [];
 const bonusItem = {
   active: false,
   kind: 'cash',
-  x: 10.5 * TILE,
-  y: 13.5 * TILE,
+  x: 8.5 * TILE,
+  y: 11.5 * TILE,
   timer: 0,
   spawnCount: 0
 };
 
-// Two Gas Stations positioned at the top corners, opposite the bottom Police Precinct
+// Two Gas Stations at the top corners, opposite the bottom Police Precinct (row 13)
 const gasStations = [
   { id: 'gas-nw', x: 1.5 * TILE, y: 1.5 * TILE, active: true },
   { id: 'gas-ne', x: 15.5 * TILE, y: 1.5 * TILE, active: true }
 ];
 
-// Hero Muscle Coupe (1970s Widebody, tuned for comfortable control)
+// Hero Muscle Coupe (1970s Widebody, centered on row 15 street lane)
 const player = {
-  x: 10.5 * TILE,
-  y: 19.5 * TILE,
+  x: 8.5 * TILE,
+  y: 15.5 * TILE,
   dir: DIRS.LEFT,
   nextDir: DIRS.LEFT,
   speed: 1.52
@@ -335,9 +342,9 @@ function createGangsters() {
       bodyColor: '#27121c',
       accentColor: '#ff0055',
       skullColor: '#f8fafc',
-      scatterTarget: { c: 19, r: 1 },
-      x: 10.5 * TILE,
-      y: 6.5 * TILE,
+      scatterTarget: { c: 15, r: 1 },
+      x: 8.5 * TILE,
+      y: 5.5 * TILE,
       dir: DIRS.LEFT,
       inHideout: false,
       releaseDelay: 0,
@@ -350,8 +357,8 @@ function createGangsters() {
       accentColor: '#a855f7',
       skullColor: '#f8fafc',
       scatterTarget: { c: 1, r: 1 },
-      x: 10.5 * TILE,
-      y: 8.5 * TILE,
+      x: 8.5 * TILE,
+      y: 7.5 * TILE,
       dir: DIRS.UP,
       inHideout: true,
       releaseDelay: 120,
@@ -363,9 +370,9 @@ function createGangsters() {
       bodyColor: '#18181b',
       accentColor: '#ef4444',
       skullColor: '#e2e8f0',
-      scatterTarget: { c: 19, r: 21 },
-      x: 9.5 * TILE,
-      y: 8.5 * TILE,
+      scatterTarget: { c: 15, r: 17 },
+      x: 7.5 * TILE,
+      y: 7.5 * TILE,
       dir: DIRS.UP,
       inHideout: true,
       releaseDelay: 250,
@@ -377,9 +384,9 @@ function createGangsters() {
       bodyColor: '#1c1917',
       accentColor: '#f97316',
       skullColor: '#fef08a',
-      scatterTarget: { c: 1, r: 21 },
-      x: 11.5 * TILE,
-      y: 8.5 * TILE,
+      scatterTarget: { c: 1, r: 17 },
+      x: 9.5 * TILE,
+      y: 7.5 * TILE,
       dir: DIRS.UP,
       inHideout: true,
       releaseDelay: 380,
@@ -388,21 +395,21 @@ function createGangsters() {
   ];
 }
 
-// Ally Police Cruisers released from the second garage box ('P' gate at row 17)
+// Ally Police Cruisers released from the Precinct Garage ('P' gate at row 13, col 8)
 function createPoliceAllies() {
   return [
     {
       id: 'pol-1',
-      x: 10.5 * TILE,
-      y: 17.5 * TILE,
+      x: 8.5 * TILE,
+      y: 13.5 * TILE,
       dir: DIRS.LEFT,
-      state: 'STANDBY', // STANDBY, EXITING, ACTIVE, RETURNING
+      state: 'STANDBY',
       patrolTimer: 0
     },
     {
       id: 'pol-2',
-      x: 10.5 * TILE,
-      y: 17.5 * TILE,
+      x: 8.5 * TILE,
+      y: 13.5 * TILE,
       dir: DIRS.RIGHT,
       state: 'STANDBY',
       patrolTimer: 0
@@ -486,6 +493,7 @@ function resetPositions() {
   modeTimer = 0;
   isChaseMode = false;
   skidMarks = [];
+
   gasStations.forEach((gs) => {
     gs.active = true;
   });
@@ -496,7 +504,6 @@ function spawnBonusDrop() {
   bonusItem.active = true;
   bonusItem.timer = 600;
 
-  // Cycle between Civilian VIP rescue, Extra Life (1UP), and Contraband Cash
   if (bonusItem.spawnCount % 3 === 1) {
     bonusItem.kind = 'civilian';
   } else if (bonusItem.spawnCount % 3 === 2 && carsLeft < 4) {
@@ -512,9 +519,9 @@ function dispatchPoliceBackup(count = 1) {
     const cop = policeAllies[i];
     if (cop.state === 'STANDBY') {
       cop.state = 'EXITING';
-      cop.patrolTimer = 780; // 13 seconds of active street patrol per dispatch
-      cop.x = 10.5 * TILE;
-      cop.y = 17.5 * TILE;
+      cop.patrolTimer = 780;
+      cop.x = 8.5 * TILE;
+      cop.y = 13.5 * TILE;
       deployed++;
     } else if (cop.state === 'ACTIVE') {
       cop.patrolTimer = Math.max(cop.patrolTimer, 660);
@@ -522,7 +529,7 @@ function dispatchPoliceBackup(count = 1) {
     }
   }
   if (deployed > 0) {
-    addPopup('POLICE BACKUP!', 10.5 * TILE, 16.5 * TILE, '#38bdf8');
+    addPopup('POLICE BACKUP!', 8.5 * TILE, 12.5 * TILE, '#38bdf8');
     playTone(580, 0.14, 'triangle', 920, 0.11);
   }
 }
@@ -558,7 +565,7 @@ function startNextHeat() {
 // Tile & Navigation Helpers
 function getTile(c, r) {
   if (r < 0 || r >= ROWS) return '#';
-  if (r === 9 && (c < 0 || c >= COLS)) return ' ';
+  if (r === 7 && (c < 0 || c >= COLS)) return ' ';
   if (c < 0 || c >= COLS) return '#';
   return map[r][c];
 }
@@ -668,32 +675,11 @@ function updatePlayer() {
   const row = Math.floor(player.y / TILE);
   const cx = tileCenterX(col);
   const cy = tileCenterY(row);
-  function updateGasStations() {
-    for (let i = 0; i < gasStations.length; i++) {
-      const gs = gasStations[i];
-      if (gs.active && Math.hypot(player.x - gs.x, player.y - gs.y) < 16) {
-        gs.active = false;
-        playRefuelSound();
-        addExtraCar(gs.x, gs.y - 12);
-      }
-    }
-  }
 
   if (isOpposite(player.dir, player.nextDir)) {
     player.dir = player.nextDir;
     skidMarks.push({ x: player.x, y: player.y, alpha: 0.55 });
     playTireScreech(1.0);
-  }
-
-  function updateGasStations() {
-    for (let i = 0; i < gasStations.length; i++) {
-      const gs = gasStations[i];
-      if (gs.active && Math.hypot(player.x - gs.x, player.y - gs.y) < 16) {
-        gs.active = false;
-        playRefuelSound();
-        addExtraCar(gs.x, gs.y - 12);
-      }
-    }
   }
 
   const distToCenter = Math.hypot(player.x - cx, player.y - cy);
@@ -765,7 +751,6 @@ function updatePlayer() {
       dispatchPoliceBackup(2);
     }
 
-    // Spawn rotating bonus drops at milestones
     const progress = lootCollected / Math.max(1, totalLoot);
     if (!bonusItem.active && ((progress >= 0.3 && bonusItem.spawnCount === 0) ||
       (progress >= 0.65 && bonusItem.spawnCount === 1))) {
@@ -796,10 +781,22 @@ function updatePlayer() {
   }
 }
 
+// One-per-heat Gas Station Refuel Check
+function updateGasStations() {
+  for (let i = 0; i < gasStations.length; i++) {
+    const gs = gasStations[i];
+    if (gs.active && Math.hypot(player.x - gs.x, player.y - gs.y) < 16) {
+      gs.active = false;
+      playRefuelSound();
+      addExtraCar(gs.x, gs.y - 12);
+    }
+  }
+}
+
 // Gangster AI Targeting & Movement
 function getGangsterTarget(gangster) {
   if (gangster.wrecked) {
-    return { c: 10, r: 8 };
+    return { c: 8, r: 7 };
   }
   if (!isChaseMode) {
     return gangster.scatterTarget;
@@ -824,7 +821,7 @@ function getGangsterTarget(gangster) {
   }
 
   const dist = Math.hypot(pCol - Math.floor(gangster.x / TILE), pRow - Math.floor(gangster.y / TILE));
-  return dist > 5 ? { c: pCol, r: pRow } : gangster.scatterTarget;
+  return dist > 4 ? { c: pCol, r: pRow } : gangster.scatterTarget;
 }
 
 function updateGangsters() {
@@ -839,11 +836,11 @@ function updateGangsters() {
     if (gangster.inHideout) {
       if (gangster.releaseDelay > 0) {
         gangster.releaseDelay--;
-        gangster.y = 8.5 * TILE + Math.sin(gangster.releaseDelay * 0.15) * 3;
+        gangster.y = 7.5 * TILE + Math.sin(gangster.releaseDelay * 0.15) * 3;
         return;
       }
-      const exitX = 10.5 * TILE;
-      const exitY = 6.5 * TILE;
+      const exitX = 8.5 * TILE;
+      const exitY = 5.5 * TILE;
       gangster.x += Math.sign(exitX - gangster.x) * Math.min(1.2, Math.abs(exitX - gangster.x));
       if (Math.abs(gangster.x - exitX) < 1) {
         gangster.x = exitX;
@@ -857,12 +854,12 @@ function updateGangsters() {
       return;
     }
 
-    if (gangster.wrecked && Math.hypot(gangster.x - 10.5 * TILE, gangster.y - 8.5 * TILE) < 12) {
+    if (gangster.wrecked && Math.hypot(gangster.x - 8.5 * TILE, gangster.y - 7.5 * TILE) < 12) {
       gangster.wrecked = false;
       gangster.inHideout = true;
       gangster.releaseDelay = 60;
-      gangster.x = 10.5 * TILE;
-      gangster.y = 8.5 * TILE;
+      gangster.x = 8.5 * TILE;
+      gangster.y = 7.5 * TILE;
       return;
     }
 
@@ -871,7 +868,7 @@ function updateGangsters() {
     const cx = tileCenterX(col);
     const cy = tileCenterY(row);
 
-    const inTunnel = (row === 9 && (col <= 3 || col >= 17));
+    const inTunnel = (row === 7 && (col <= 2 || col >= 14));
     let speed = baseSpeed;
     if (gangster.id === 'reaper') speed += elroyBoost;
     if (gangster.wrecked) speed = 2.4;
@@ -920,7 +917,7 @@ function updateGangsters() {
     if (gangster.x < -TILE / 2) gangster.x = COLS * TILE + TILE / 2;
     else if (gangster.x > COLS * TILE + TILE / 2) gangster.x = -TILE / 2;
 
-    if (!gangster.wrecked && Math.hypot(player.x - gangster.x, player.y - gangster.y) < 15) {
+    if (!gangster.wrecked && Math.hypot(player.x - gangster.x, player.y - gangster.y) < 16) {
       if (nosTimer > 0) {
         gangster.wrecked = true;
         ramCombo++;
@@ -948,8 +945,8 @@ function updatePoliceAllies() {
     if (cop.state === 'STANDBY') return;
 
     if (cop.state === 'EXITING') {
-      const exitX = 10.5 * TILE;
-      const exitY = 16.5 * TILE;
+      const exitX = 8.5 * TILE;
+      const exitY = 12.5 * TILE;
       cop.x += Math.sign(exitX - cop.x) * Math.min(1.3, Math.abs(exitX - cop.x));
       if (Math.abs(cop.x - exitX) < 1) {
         cop.x = exitX;
@@ -971,8 +968,8 @@ function updatePoliceAllies() {
     }
 
     if (cop.state === 'RETURNING') {
-      const homeX = 10.5 * TILE;
-      const homeY = 17.5 * TILE;
+      const homeX = 8.5 * TILE;
+      const homeY = 13.5 * TILE;
       if (Math.hypot(cop.x - homeX, cop.y - homeY) < 14) {
         cop.x = homeX;
         cop.y = homeY;
@@ -981,7 +978,6 @@ function updatePoliceAllies() {
       }
     }
 
-    // Find closest active gangster (or return to police station if none available)
     let targetGang = null;
     let bestGangDist = Infinity;
     for (let i = 0; i < gangsters.length; i++) {
@@ -995,7 +991,7 @@ function updatePoliceAllies() {
     }
 
     const goal = cop.state === 'RETURNING' || !targetGang
-      ? { c: 10, r: 17 }
+      ? { c: 8, r: 13 }
       : { c: Math.floor(targetGang.x / TILE), r: Math.floor(targetGang.y / TILE) };
 
     const col = Math.floor(cop.x / TILE);
@@ -1037,8 +1033,7 @@ function updatePoliceAllies() {
     if (cop.x < -TILE / 2) cop.x = COLS * TILE + TILE / 2;
     else if (cop.x > COLS * TILE + TILE / 2) cop.x = -TILE / 2;
 
-    // Collide with active gangster to take them down for an assist bonus
-    if (cop.state === 'ACTIVE' && targetGang && Math.hypot(cop.x - targetGang.x, cop.y - targetGang.y) < 15) {
+    if (cop.state === 'ACTIVE' && targetGang && Math.hypot(cop.x - targetGang.x, cop.y - targetGang.y) < 16) {
       targetGang.wrecked = true;
       addScore(250, targetGang.x, targetGang.y - 12, '#38bdf8');
       addPopup('COP TAKEDOWN!', targetGang.x, targetGang.y - 24, '#38bdf8');
@@ -1117,12 +1112,10 @@ function update() {
   }
 
   updatePlayer();
+  updateGasStations();
   if (gameState === 'PLAYING') {
     updateGangsters();
     updatePoliceAllies();
-    updatePlayer();
-    updateGasStations();
-
   }
   updateContinuousAudio();
 }
@@ -1162,38 +1155,59 @@ function drawMap() {
         }
       } else if (cell === '=') {
         ctx.fillStyle = '#ff0055';
-        ctx.fillRect(x, y + 8, TILE, 5);
+        ctx.fillRect(x, y + 10, TILE, 6);
       } else if (cell === 'P') {
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(x, y + 8, TILE, 5);
+        ctx.fillRect(x, y + 10, TILE, 6);
       } else if (cell === '.') {
         ctx.fillStyle = '#2ec4b6';
-        ctx.fillRect(x + 8, y + 8, 6, 6);
+        ctx.fillRect(x + 10, y + 10, 6, 6);
       } else if (cell === 'o') {
         const pulse = Math.sin(animTick * 0.18) * 1.5;
         ctx.fillStyle = '#00f5d4';
         ctx.beginPath();
-        ctx.arc(x + TILE / 2, y + TILE / 2, 6 + pulse * 0.4, 0, Math.PI * 2);
+        ctx.arc(x + TILE / 2, y + TILE / 2, 7 + pulse * 0.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x + 10, y + 6, 3, 4);
+        ctx.fillRect(x + 12, y + 8, 3, 4);
       } else if (cell === 'b') {
-        // Police Radio Beacon pickup
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(x + 5, y + 5, 12, 12);
+        ctx.fillRect(x + 6, y + 6, 14, 14);
         ctx.fillStyle = '#ef4444';
-        ctx.fillRect(x + 7, y + 7, 3, 3);
+        ctx.fillRect(x + 8, y + 8, 4, 4);
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x + 12, y + 7, 3, 3);
+        ctx.fillRect(x + 14, y + 8, 4, 4);
       }
     }
   }
 
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.28)';
   ctx.font = 'bold 8px Courier New';
   ctx.textAlign = 'center';
-  ctx.fillText('GANG DEN', 10.5 * TILE, 8.8 * TILE);
-  ctx.fillText('PRECINCT', 10.5 * TILE, 17.8 * TILE);
+  ctx.fillText('GANG DEN', 8.5 * TILE, 7.8 * TILE);
+  ctx.fillText('PRECINCT', 8.5 * TILE, 14.3 * TILE);
+}
+
+function drawGasStations() {
+  gasStations.forEach((gs) => {
+    ctx.save();
+    ctx.translate(gs.x, gs.y);
+
+    ctx.fillStyle = gs.active ? 'rgba(255, 190, 11, 0.24)' : 'rgba(100, 116, 139, 0.14)';
+    ctx.strokeStyle = gs.active ? '#ffbe0b' : '#475569';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-12, -12, 24, 24, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = gs.active ? '#ffbe0b' : '#64748b';
+    ctx.font = 'bold 8px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText(gs.active ? 'GAS' : 'USED', 0, 3);
+
+    ctx.restore();
+  });
 }
 
 function drawBonusDrop() {
@@ -1201,31 +1215,8 @@ function drawBonusDrop() {
   const bob = Math.sin(animTick * 0.2) * 2.5;
   const x = bonusItem.x;
   const y = bonusItem.y + bob;
-  function drawGasStations() {
-    gasStations.forEach((gs) => {
-      ctx.save();
-      ctx.translate(gs.x, gs.y);
-
-      ctx.fillStyle = gs.active ? 'rgba(255, 190, 11, 0.22)' : 'rgba(100, 116, 139, 0.14)';
-      ctx.strokeStyle = gs.active ? '#ffbe0b' : '#475569';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(-11, -11, 22, 22, 4);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = gs.active ? '#ffbe0b' : '#64748b';
-      ctx.font = 'bold 8px Courier New';
-      ctx.textAlign = 'center';
-      ctx.fillText(gs.active ? 'GAS' : 'USED', 0, 3);
-
-      ctx.restore();
-    });
-  }
-
 
   if (bonusItem.kind === 'civilian') {
-    // Stranded VIP civilian waving for rescue
     ctx.fillStyle = '#4ade80';
     ctx.beginPath();
     ctx.arc(x, y - 5, 4, 0, Math.PI * 2);
@@ -1241,20 +1232,18 @@ function drawBonusDrop() {
     ctx.lineTo(x + 8, y - 4 - wave);
     ctx.stroke();
   } else if (bonusItem.kind === 'extraLife') {
-    // 1UP Car Token
     ctx.fillStyle = '#00f5d4';
-    ctx.fillRect(x - 8, y - 5, 16, 10);
+    ctx.fillRect(x - 9, y - 5, 18, 10);
     ctx.fillStyle = '#090c12';
     ctx.font = 'bold 8px Courier New';
     ctx.textAlign = 'center';
     ctx.fillText('1UP', x, y + 3);
   } else {
-    // Contraband Cash Case
     ctx.fillStyle = '#ffbe0b';
-    ctx.fillRect(x - 8, y - 6, 16, 12);
+    ctx.fillRect(x - 9, y - 6, 18, 12);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1.2;
-    ctx.strokeRect(x - 8, y - 6, 16, 12);
+    ctx.strokeRect(x - 9, y - 6, 18, 12);
     ctx.fillStyle = '#090c12';
     ctx.fillRect(x - 3, y - 9, 6, 3);
   }
@@ -1266,8 +1255,8 @@ function drawMuscleCar() {
   ctx.save();
   ctx.translate(player.x, player.y);
   ctx.rotate(player.dir.angle);
+  ctx.scale(1.18, 1.18);
 
-  // Quad Headlight Beams
   const beamGrad = ctx.createLinearGradient(11, 0, 44, 0);
   beamGrad.addColorStop(0, 'rgba(255, 243, 176, 0.4)');
   beamGrad.addColorStop(1, 'rgba(255, 243, 176, 0)');
@@ -1280,7 +1269,6 @@ function drawMuscleCar() {
   ctx.closePath();
   ctx.fill();
 
-  // Twin Cyan NOS Exhaust Flames
   if (nosTimer > 0) {
     const flameLen = 8 + (animTick % 4) * 3.5;
     ctx.fillStyle = '#00f5d4';
@@ -1299,12 +1287,10 @@ function drawMuscleCar() {
     ctx.fill();
   }
 
-  // Wide Tires Tucked Under Flared Arches
   ctx.fillStyle = '#05070a';
   ctx.fillRect(3, -8.5, 5.5, 17);
   ctx.fillRect(-8.5, -9, 6, 18);
 
-  // Sculpted 1970s Widebody Muscle Coupe Silhouette (Facing +X)
   ctx.fillStyle = nosTimer > 0 ? '#ff9f1c' : '#ff7b00';
   ctx.strokeStyle = '#ffb703';
   ctx.lineWidth = 1;
@@ -1325,7 +1311,6 @@ function drawMuscleCar() {
   ctx.fill();
   ctx.stroke();
 
-  // Front Chrome Bumper & Quad Headlights
   ctx.fillStyle = '#cbd5e1';
   ctx.fillRect(10.8, -6.2, 1.4, 12.4);
   ctx.fillStyle = '#0b0f17';
@@ -1336,7 +1321,6 @@ function drawMuscleCar() {
   ctx.fillRect(9.8, 1.7, 1.2, 1.5);
   ctx.fillRect(9.8, 3.8, 1.2, 1.5);
 
-  // Satin-Black Hood & Dual Scoop Intakes
   ctx.fillStyle = '#141923';
   ctx.fillRect(3, -4.8, 6.2, 9.6);
   ctx.fillStyle = '#273244';
@@ -1346,7 +1330,6 @@ function drawMuscleCar() {
   ctx.fillRect(7.4, -3.1, 0.8, 1.6);
   ctx.fillRect(7.4, 1.5, 0.8, 1.6);
 
-  // Raked Windshield & Rear Window Louvers
   ctx.fillStyle = '#90e0ef';
   ctx.beginPath();
   ctx.moveTo(2.8, -5.4);
@@ -1363,7 +1346,6 @@ function drawMuscleCar() {
   ctx.fillRect(-5.9, -4.3, 0.7, 8.6);
   ctx.fillRect(-4.7, -4.3, 0.7, 8.6);
 
-  // Rear Wing & Full-Width Red Taillights
   ctx.fillStyle = '#111827';
   ctx.fillRect(-10.3, -7.5, 1.5, 15);
   ctx.fillStyle = '#ff0055';
@@ -1376,6 +1358,7 @@ function drawMuscleCar() {
 function drawGangsterCar(gangster) {
   ctx.save();
   ctx.translate(gangster.x, gangster.y);
+  ctx.scale(1.15, 1.15);
 
   const vulnerable = nosTimer > 0 && !gangster.wrecked;
   const flashingEnd = vulnerable && nosTimer < 120 && Math.floor(nosTimer / 8) % 2 === 0;
@@ -1391,12 +1374,10 @@ function drawGangsterCar(gangster) {
 
   ctx.rotate(gangster.dir.angle);
 
-  // Wheels
   ctx.fillStyle = '#05070a';
   ctx.fillRect(-8, -8, 5.5, 16);
   ctx.fillRect(3, -8, 5.5, 16);
 
-  // Gangster Coupe Body
   ctx.fillStyle = vulnerable ? (flashingEnd ? '#ffffff' : '#2563eb') : gangster.bodyColor;
   ctx.strokeStyle = vulnerable ? '#93c5fd' : gangster.accentColor;
   ctx.lineWidth = 1;
@@ -1405,19 +1386,16 @@ function drawGangsterCar(gangster) {
   ctx.fill();
   ctx.stroke();
 
-  // Skull Decal on Hood / Roof
   ctx.fillStyle = vulnerable ? '#bfdbfe' : gangster.skullColor;
   ctx.beginPath();
   ctx.arc(1, 0, 4.2, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillRect(-1, 2.5, 4, 2.2);
 
-  // Skull Eyes
   ctx.fillStyle = '#090c12';
   ctx.fillRect(1.5, -2.2, 1.4, 1.6);
   ctx.fillRect(1.5, 0.6, 1.4, 1.6);
 
-  // Glowing Red/Accent Grille
   if (!vulnerable) {
     ctx.fillStyle = gangster.accentColor;
     ctx.fillRect(9.5, -4.5, 1.5, 9);
@@ -1432,13 +1410,12 @@ function drawPoliceAlly(cop) {
   ctx.save();
   ctx.translate(cop.x, cop.y);
   ctx.rotate(cop.dir.angle);
+  ctx.scale(1.15, 1.15);
 
-  // Wheels
   ctx.fillStyle = '#05070a';
   ctx.fillRect(-8, -8, 5.5, 16);
   ctx.fillRect(3, -8, 5.5, 16);
 
-  // Police Cruiser Body (White & Midnight Blue)
   ctx.fillStyle = '#f8fafc';
   ctx.strokeStyle = '#38bdf8';
   ctx.lineWidth = 1;
@@ -1451,7 +1428,6 @@ function drawPoliceAlly(cop) {
   ctx.fillRect(-10.5, -6.8, 6.5, 13.6);
   ctx.fillRect(4.5, -6.8, 6, 13.6);
 
-  // Flashing Red/Blue Lightbar
   const flash = Math.floor(animTick / 5) % 2 === 0;
   ctx.fillStyle = flash ? '#ef4444' : '#38bdf8';
   ctx.fillRect(-2, -5.5, 4, 5);
@@ -1470,9 +1446,8 @@ function draw() {
   });
 
   drawBonusDrop();
-  drawMuscleCar();
   drawGasStations();
-
+  drawMuscleCar();
   gangsters.forEach(drawGangsterCar);
   policeAllies.forEach(drawPoliceAlly);
 
@@ -1488,12 +1463,12 @@ function draw() {
     ctx.fillStyle = '#ffbe0b';
     ctx.font = 'bold 16px Courier New';
     ctx.textAlign = 'center';
-    ctx.fillText(`HEAT ${heat} - ${sectorLabel}`, canvas.width / 2, 13.5 * TILE);
+    ctx.fillText(`HEAT ${heat} - ${sectorLabel}`, canvas.width / 2, 11.5 * TILE);
   } else if (gameState === 'STAGE_CLEAR') {
     ctx.fillStyle = '#00f5d4';
     ctx.font = 'bold 17px Courier New';
     ctx.textAlign = 'center';
-    ctx.fillText('ALL LOOT SECURED!', canvas.width / 2, 13.5 * TILE);
+    ctx.fillText('ALL LOOT SECURED!', canvas.width / 2, 11.5 * TILE);
   }
 }
 
