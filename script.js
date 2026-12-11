@@ -1473,17 +1473,21 @@ let accumulator = 0;
 let rafId = null;
 
 function loop() {
-  const now = performance.now();
-  const delta = Math.min(now - lastFrameTime, 50);
-  lastFrameTime = now;
-  accumulator += delta;
+  try {
+    const now = performance.now();
+    const delta = Math.min(now - lastFrameTime, 50);
+    lastFrameTime = now;
+    accumulator += delta;
 
-  while (accumulator >= FIXED_STEP_MS) {
-    update();
-    accumulator -= FIXED_STEP_MS;
+    while (accumulator >= FIXED_STEP_MS) {
+      update();
+      accumulator -= FIXED_STEP_MS;
+    }
+
+    draw();
+  } catch (err) {
+    console.error('V8 Getaway loop error:', err);
   }
-
-  draw();
   rafId = requestAnimationFrame(loop);
 }
 
