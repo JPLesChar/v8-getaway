@@ -258,7 +258,6 @@ function updateContinuousAudio() {
   }
 }
 
-
 // Directions
 const DIRS = {
   NONE: { x: 0, y: 0, angle: 0 },
@@ -491,6 +490,7 @@ function isOpposite(d1, d2) {
 }
 
 function steerPlayer(dir) {
+  initAudio();
   if (gameState === 'START' || gameState === 'GAMEOVER') {
     startNewGame();
     return;
@@ -580,6 +580,7 @@ function updatePlayer() {
   if (isOpposite(player.dir, player.nextDir)) {
     player.dir = player.nextDir;
     skidMarks.push({ x: player.x, y: player.y, alpha: 0.55 });
+    playTireScreech(1.1);
   }
 
   // Corner pre-turn buffering near tile center
@@ -592,7 +593,7 @@ function updatePlayer() {
       player.y = cy;
       player.dir = player.nextDir;
       skidMarks.push({ x: cx, y: cy, alpha: 0.45 });
-      playTone(140, 0.04, 'sawtooth', 95, 0.04);
+      playTireScreech(0.85);
     }
   }
 
@@ -838,6 +839,7 @@ function updateCruisers() {
         stateTimer = 95;
         carsLeft--;
         updateHUD();
+        silenceContinuousLoops();
         playTone(220, 0.55, 'sawtooth', 55, 0.14);
       }
     }
@@ -867,6 +869,7 @@ function update() {
     if (stateTimer <= 0) {
       gameState = 'PLAYING';
     }
+    updateContinuousAudio();
     return;
   }
 
@@ -875,6 +878,7 @@ function update() {
     if (stateTimer <= 0) {
       startNextHeat();
     }
+    updateContinuousAudio();
     return;
   }
 
@@ -892,10 +896,14 @@ function update() {
         stateTimer = 85;
       }
     }
+    updateContinuousAudio();
     return;
   }
 
-  if (gameState !== 'PLAYING') return;
+  if (gameState !== 'PLAYING') {
+    updateContinuousAudio();
+    return;
+  }
 
   if (nosTimer > 0) {
     nosTimer--;
@@ -912,27 +920,7 @@ function update() {
   if (gameState === 'PLAYING') {
     updateCruisers();
   }
-  // Instant reverse allowed mid-street
-  if (isOpposite(player.dir, player.nextDir)) {
-    player.dir = player.nextDir;
-    skidMarks.push({ x: player.x, y: player.y, alpha: 0.55 });
-    playTireScreech(1.1);
-  }
-
-  // Corner pre-turn buffering near tile center
-  const distToCenter = Math.hypot(player.x - cx, player.y - cy);
-  if (player.nextDir !== player.dir && distToCenter <= 3.5) {
-    const targetC = col + player.nextDir.x;
-    const targetR = row + player.nextDir.y;
-    if (isWalkable(targetC, targetR, false)) {
-      player.x = cx;
-      player.y = cy;
-      player.dir = player.nextDir;
-      skidMarks.push({ x: cx, y: cy, alpha: 0.45 });
-      playTireScreech(0.85);
-    }
-  }
-
+  updateContinuousAudio();
 }
 
 // Rendering
