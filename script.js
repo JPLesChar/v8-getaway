@@ -193,6 +193,16 @@ function playTone(freq, duration, type = 'square', slideTo = null, volume = 0.09
   osc.stop(now + duration);
 }
 
+function playRefuelSound() {
+  if (isMuted || !audioCtx) return;
+  playTone(392, 0.08, 'square', 523, 0.1);
+  setTimeout(() => {
+    if (!isMuted && audioCtx) {
+      playTone(523, 0.14, 'square', 784, 0.11);
+    }
+  }, 85);
+}
+
 function playTireScreech(intensity = 1) {
   if (isMuted || !audioCtx || !noiseBuffer) return;
   const nowMs = performance.now();
@@ -300,6 +310,12 @@ const bonusItem = {
   timer: 0,
   spawnCount: 0
 };
+
+// Two Gas Stations positioned at the top corners, opposite the bottom Police Precinct
+const gasStations = [
+  { id: 'gas-nw', x: 1.5 * TILE, y: 1.5 * TILE, active: true },
+  { id: 'gas-ne', x: 15.5 * TILE, y: 1.5 * TILE, active: true }
+];
 
 // Hero Muscle Coupe (1970s Widebody, tuned for comfortable control)
 const player = {
@@ -470,6 +486,9 @@ function resetPositions() {
   modeTimer = 0;
   isChaseMode = false;
   skidMarks = [];
+  gasStations.forEach((gs) => {
+    gs.active = true;
+  });
 }
 
 function spawnBonusDrop() {
@@ -649,11 +668,32 @@ function updatePlayer() {
   const row = Math.floor(player.y / TILE);
   const cx = tileCenterX(col);
   const cy = tileCenterY(row);
+  function updateGasStations() {
+    for (let i = 0; i < gasStations.length; i++) {
+      const gs = gasStations[i];
+      if (gs.active && Math.hypot(player.x - gs.x, player.y - gs.y) < 16) {
+        gs.active = false;
+        playRefuelSound();
+        addExtraCar(gs.x, gs.y - 12);
+      }
+    }
+  }
 
   if (isOpposite(player.dir, player.nextDir)) {
     player.dir = player.nextDir;
     skidMarks.push({ x: player.x, y: player.y, alpha: 0.55 });
     playTireScreech(1.0);
+  }
+
+  function updateGasStations() {
+    for (let i = 0; i < gasStations.length; i++) {
+      const gs = gasStations[i];
+      if (gs.active && Math.hypot(player.x - gs.x, player.y - gs.y) < 16) {
+        gs.active = false;
+        playRefuelSound();
+        addExtraCar(gs.x, gs.y - 12);
+      }
+    }
   }
 
   const distToCenter = Math.hypot(player.x - cx, player.y - cy);
@@ -1080,6 +1120,9 @@ function update() {
   if (gameState === 'PLAYING') {
     updateGangsters();
     updatePoliceAllies();
+    updatePlayer();
+    updateGasStations();
+
   }
   updateContinuousAudio();
 }
@@ -1158,6 +1201,28 @@ function drawBonusDrop() {
   const bob = Math.sin(animTick * 0.2) * 2.5;
   const x = bonusItem.x;
   const y = bonusItem.y + bob;
+  function drawGasStations() {
+    gasStations.forEach((gs) => {
+      ctx.save();
+      ctx.translate(gs.x, gs.y);
+
+      ctx.fillStyle = gs.active ? 'rgba(255, 190, 11, 0.22)' : 'rgba(100, 116, 139, 0.14)';
+      ctx.strokeStyle = gs.active ? '#ffbe0b' : '#475569';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-11, -11, 22, 22, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = gs.active ? '#ffbe0b' : '#64748b';
+      ctx.font = 'bold 8px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText(gs.active ? 'GAS' : 'USED', 0, 3);
+
+      ctx.restore();
+    });
+  }
+
 
   if (bonusItem.kind === 'civilian') {
     // Stranded VIP civilian waving for rescue
@@ -1406,6 +1471,8 @@ function draw() {
 
   drawBonusDrop();
   drawMuscleCar();
+  drawGasStations();
+
   gangsters.forEach(drawGangsterCar);
   policeAllies.forEach(drawPoliceAlly);
 
