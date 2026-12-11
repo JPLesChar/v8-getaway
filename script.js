@@ -912,6 +912,27 @@ function update() {
   if (gameState === 'PLAYING') {
     updateCruisers();
   }
+  // Instant reverse allowed mid-street
+  if (isOpposite(player.dir, player.nextDir)) {
+    player.dir = player.nextDir;
+    skidMarks.push({ x: player.x, y: player.y, alpha: 0.55 });
+    playTireScreech(1.1);
+  }
+
+  // Corner pre-turn buffering near tile center
+  const distToCenter = Math.hypot(player.x - cx, player.y - cy);
+  if (player.nextDir !== player.dir && distToCenter <= 3.5) {
+    const targetC = col + player.nextDir.x;
+    const targetR = row + player.nextDir.y;
+    if (isWalkable(targetC, targetR, false)) {
+      player.x = cx;
+      player.y = cy;
+      player.dir = player.nextDir;
+      skidMarks.push({ x: cx, y: cy, alpha: 0.45 });
+      playTireScreech(0.85);
+    }
+  }
+
 }
 
 // Rendering
