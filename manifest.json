@@ -1,9 +1,16 @@
 {
-  "name": "Muscle Heist - JPL Arcade",
-  "short_name": "Muscle Heist",
+  "name": "V8 Getaway",
+  "short_name": "V8 Getaway",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#10141d",
   "theme_color": "#10141d",
-  "icons": []
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }

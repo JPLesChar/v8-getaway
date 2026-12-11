@@ -1,4 +1,4 @@
-const CACHE_NAME = 'muscle-heist-v1';
+const CACHE_NAME = 'muscle-heist-v4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
