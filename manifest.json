@@ -1,0 +1,9 @@
+{
+  "name": "Muscle Heist - JPL Arcade",
+  "short_name": "Muscle Heist",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#10141d",
+  "theme_color": "#10141d",
+  "icons": []
+}
