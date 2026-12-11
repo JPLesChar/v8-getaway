@@ -643,6 +643,9 @@ if (overlay) {
 function bindTouchBtn(id, dir) {
   const btn = document.getElementById(id);
   if (!btn) return;
+  btn.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
   btn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     initAudio();
@@ -654,6 +657,13 @@ bindTouchBtn('btn-up', DIRS.UP);
 bindTouchBtn('btn-down', DIRS.DOWN);
 bindTouchBtn('btn-left', DIRS.LEFT);
 bindTouchBtn('btn-right', DIRS.RIGHT);
+
+[document.querySelector('.cabinet'), canvas, document.getElementById('btn-mute')].forEach((el) => {
+  if (!el) return;
+  el.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
+});
 
 let touchStartX = 0;
 let touchStartY = 0;
