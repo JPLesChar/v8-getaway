@@ -457,8 +457,8 @@ function buildMap() {
 }
 
 function resetPositions() {
-  player.x = 10.5 * TILE;
-  player.y = 19.5 * TILE;
+  player.x = 8.5 * TILE;
+  player.y = 15.5 * TILE;
   player.dir = DIRS.LEFT;
   player.nextDir = DIRS.LEFT;
   player.speed = Math.min(1.85, 1.5 + (heat - 1) * 0.04);
