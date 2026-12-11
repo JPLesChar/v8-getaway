@@ -70,6 +70,7 @@ const MAPS = {
   ]
 };
 
+
 function getActiveTemplate() {
   return heat % 2 === 0 ? MAPS.overpass : MAPS.downtown;
 }
@@ -683,7 +684,7 @@ function updatePlayer() {
   }
 
   const distToCenter = Math.hypot(player.x - cx, player.y - cy);
-  if (player.nextDir !== player.dir && distToCenter <= 4.5) {
+  if (player.nextDir !== player.dir && distToCenter <= 8.0) {
     const targetC = col + player.nextDir.x;
     const targetR = row + player.nextDir.y;
     if (isWalkable(targetC, targetR, false, false)) {
