@@ -501,13 +501,37 @@ function resetPositions() {
 }
 
 function spawnBonusDrop() {
+  const openTiles = [];
+
+  for (let r = 1; r < ROWS - 1; r++) {
+    for (let c = 1; c < COLS - 1; c++) {
+      // Avoid the side tunnel edge wrap zone, Gang Den (rows 6-8), and Precinct (rows 12-13)
+      const inCentralZone = (r >= 6 && r <= 8 && c >= 6 && c <= 10) ||
+        (r >= 12 && r <= 13 && c >= 7 && c <= 9);
+      if (inCentralZone) continue;
+
+      if (isWalkable(c, r, false, false)) {
+        openTiles.push({ c, r });
+      }
+    }
+  }
+
+  if (openTiles.length > 0) {
+    const pick = openTiles[Math.floor(Math.random() * openTiles.length)];
+    bonusItem.x = tileCenterX(pick.c);
+    bonusItem.y = tileCenterY(pick.r);
+  } else {
+    bonusItem.x = 8.5 * TILE;
+    bonusItem.y = 13.5 * TILE;
+  }
+
   bonusItem.spawnCount++;
   bonusItem.active = true;
-  bonusItem.timer = 600;
+  bonusItem.timer = 900; // 15 seconds at 60 FPS
 
-  if (bonusItem.spawnCount % 3 === 1) {
+  if (bonusItem.spawnCount % 2 === 1) {
     bonusItem.kind = 'civilian';
-  } else if (bonusItem.spawnCount % 3 === 2 && carsLeft < 4) {
+  } else if (carsLeft < 4) {
     bonusItem.kind = 'extraLife';
   } else {
     bonusItem.kind = 'cash';
