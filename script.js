@@ -12,70 +12,61 @@ const overlayTitle = document.getElementById('overlay-title');
 const overlaySub = document.getElementById('overlay-sub');
 const btnMute = document.getElementById('btn-mute');
 
-// Grid Constants (17 cols x 19 rows @ 26px = 442 x 494)
-const TILE = 26;
-const COLS = 17;
-const ROWS = 19;
+// Grid Constants (13 cols x 15 rows @ 34px = 442 x 510 — large mobile-friendly scale)
+const TILE = 34;
+const COLS = 13;
+const ROWS = 15;
 
-// Tile Legend:
+// Tile Legend (Strictly 13 chars per row, single-lane roads = zero double loot rows):
 // '#' = City Block / Overpass Barrier
 // '.' = Stolen Cash Stack
 // 'o' = NOS Canister
-// 'b' = Police Radio Beacon (opens Precinct Garage for ally backup)
+// 'b' = Police Radio Beacon
 // ' ' = Open Road / Tunnel
-// '=' = Gangster Hideout Gate
-// 'P' = Police Precinct Gate (second garage)
+// '=' = Gangster Hideout Gate (row 4, col 6)
+// 'P' = Police Precinct Gate (row 10, col 6)
 const MAPS = {
   downtown: [
-    "#################",
-    "# ......#...... #",
-    "#.o.###.#.###.o.#",
-    "#...#.......#...#",
-    "#.#...#####...#.#",
-    "#.#.#...#...#.#.#",
-    "#...#.# = #.#...#",
-    "   ...#   #...   ",
-    "#...#.# # #.#...#",
-    "#.#.#.......#.#.#",
-    "#.#...#####...#.#",
-    "#b..#.......#..b#",
-    "#...###.P.###...#",
-    "#...............#",
-    "#.o.###.#.###.o.#",
-    "#...#.......#...#",
-    "#.#...#####...#.#",
-    "#...............#",
-    "#################"
+    "#############",
+    "# ....#.... #",
+    "#.o.#.#.#.o.#",
+    "#...........#",
+    "###.# = #.###",
+    "  ..#   #..  ",
+    "###.# # #.###",
+    "#...........#",
+    "#.###.#.###.#",
+    "#b....#....b#",
+    "###.##P##.###",
+    "#...........#",
+    "#.o.##.##.o.#",
+    "#...........#",
+    "#############"
   ],
   overpass: [
-    "#################",
-    "# ......#...... #",
-    "#.o.####.####.o.#",
-    "#...............#",
-    "#.##.###.###.##.#",
-    "#....#..#..#....#",
-    "#...#.# = #.#...#",
-    "   ...#   #...   ",
-    "#...#.# # #.#...#",
-    "#....#.....#....#",
-    "#.##.###.###.##.#",
-    "#b.............b#",
-    "#...###.P.###...#",
-    "#...............#",
-    "#.o.####.####.o.#",
-    "#...............#",
-    "#.##.###.###.##.#",
-    "#...............#",
-    "#################"
+    "#############",
+    "# ....#.... #",
+    "#.o.##.##.o.#",
+    "#...........#",
+    "###.# = #.###",
+    "  ..#   #..  ",
+    "###.# # #.###",
+    "#.....#.....#",
+    "#.##.....##.#",
+    "#b.........b#",
+    "###.##P##.###",
+    "#...........#",
+    "#.o.#.#.#.o.#",
+    "#...........#",
+    "#############"
   ]
 };
-
 
 function getActiveTemplate() {
   return heat % 2 === 0 ? MAPS.overpass : MAPS.downtown;
 }
 
-// Web Audio Retro Synthesizer (SFX + Continuous Engine Rumble + Proximity Siren)
+// Web Audio Retro Synthesizer
 let audioCtx = null;
 let isMuted = localStorage.getItem('muscle_heist_muted') === 'true';
 let noiseBuffer = null;
@@ -221,13 +212,13 @@ function playTireScreech(intensity = 1) {
   const src = audioCtx.createBufferSource();
   src.buffer = noiseBuffer;
 
-  const filter = audioCtx.createBiquadFilter();
+  const filter = ctx.createBiquadFilter();
   filter.type = 'bandpass';
   filter.frequency.setValueAtTime(1550, now);
   filter.frequency.exponentialRampToValueAtTime(1180, now + 0.11);
   filter.Q.value = 6.5;
 
-  const gain = audioCtx.createGain();
+  const gain = ctx.createGain();
   const peak = Math.min(0.05, 0.025 * intensity);
   gain.gain.setValueAtTime(0.001, now);
   gain.gain.linearRampToValueAtTime(peak, now + 0.015);
@@ -235,7 +226,7 @@ function playTireScreech(intensity = 1) {
 
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(audioCtx.destination);
+  gain.connect(ctx.destination);
 
   src.start(now);
   src.stop(now + 0.13);
@@ -249,8 +240,7 @@ function updateContinuousAudio() {
   }
 
   const now = audioCtx.currentTime;
-
-  const basePitch = 38 + (heat - 1) * 2.0 + (nosTimer > 0 ? 16 : 5);
+  const basePitch = 38 + (heat - 1) * 1.8 + (nosTimer > 0 ? 16 : 5);
   const rumblePulse = Math.sin(animTick * 0.4) * 2.0;
   synth.engineOsc.frequency.setTargetAtTime(Math.max(30, basePitch + rumblePulse), now, 0.04);
   synth.engineFilter.frequency.setTargetAtTime(nosTimer > 0 ? 190 : 130, now, 0.05);
@@ -266,7 +256,7 @@ function updateContinuousAudio() {
     }
   }
 
-  const maxSirenRange = 6.5;
+  const maxSirenRange = 5.5;
   if (closestDistTiles < maxSirenRange) {
     const proximity = Math.max(0, Math.min(1, 1 - (closestDistTiles - 1.2) / (maxSirenRange - 1.2)));
     const wailRate = nosTimer > 0 ? 0.07 : 0.1;
@@ -291,7 +281,7 @@ const DIRS = {
 };
 
 // Game State
-let gameState = 'START'; // START, READY, PLAYING, STAGE_CLEAR, WRECKED, GAMEOVER
+let gameState = 'START';
 let stateTimer = 0;
 let score = 0;
 let highScore = parseInt(localStorage.getItem('muscle_heist_high'), 10) || 0;
@@ -309,32 +299,32 @@ let isChaseMode = false;
 let floatingPopups = [];
 let skidMarks = [];
 
-// Bonus Drop Pool: 'cash' (+300*heat), 'civilian' (+500 VIP rescue), 'extraLife' (+1 car up to 5)
+// Bonus Drop Pool (VIP civilian, 1UP car, or Cash)
 const bonusItem = {
   active: false,
-  kind: 'cash',
-  x: 8.5 * TILE,
-  y: 11.5 * TILE,
+  kind: 'civilian',
+  x: 6.5 * TILE,
+  y: 7.5 * TILE,
   timer: 0,
   spawnCount: 0
 };
 
-// Two Gas Stations at the top corners, opposite the bottom Police Precinct (row 13)
+// Two Gas Stations at the top corners (1.5, 1.5) and (11.5, 1.5), opposite the bottom Precinct
 const gasStations = [
   { id: 'gas-nw', x: 1.5 * TILE, y: 1.5 * TILE, active: true },
-  { id: 'gas-ne', x: 15.5 * TILE, y: 1.5 * TILE, active: true }
+  { id: 'gas-ne', x: 11.5 * TILE, y: 1.5 * TILE, active: true }
 ];
 
-// Hero Muscle Coupe (1970s Widebody, centered on row 15 street lane)
+// Hero Muscle Coupe (starts on open bottom avenue row 13, col 6)
 const player = {
-  x: 8.5 * TILE,
-  y: 15.5 * TILE,
+  x: 6.5 * TILE,
+  y: 13.5 * TILE,
   dir: DIRS.LEFT,
   nextDir: DIRS.LEFT,
-  speed: 1.52
+  speed: 1.75
 };
 
-// 4 Rival Gangster Skull Cruisers
+// 3 Rival Gangster Skull Cruisers (gentler count & staggered release for fun mobile play)
 function createGangsters() {
   return [
     {
@@ -343,9 +333,9 @@ function createGangsters() {
       bodyColor: '#27121c',
       accentColor: '#ff0055',
       skullColor: '#f8fafc',
-      scatterTarget: { c: 15, r: 1 },
-      x: 8.5 * TILE,
-      y: 5.5 * TILE,
+      scatterTarget: { c: 11, r: 1 },
+      x: 6.5 * TILE,
+      y: 3.5 * TILE,
       dir: DIRS.LEFT,
       inHideout: false,
       releaseDelay: 0,
@@ -358,25 +348,11 @@ function createGangsters() {
       accentColor: '#a855f7',
       skullColor: '#f8fafc',
       scatterTarget: { c: 1, r: 1 },
-      x: 8.5 * TILE,
-      y: 7.5 * TILE,
+      x: 6.5 * TILE,
+      y: 5.5 * TILE,
       dir: DIRS.UP,
       inHideout: true,
-      releaseDelay: 120,
-      wrecked: false
-    },
-    {
-      id: 'phantom',
-      name: 'PHANTOM',
-      bodyColor: '#18181b',
-      accentColor: '#ef4444',
-      skullColor: '#e2e8f0',
-      scatterTarget: { c: 15, r: 17 },
-      x: 7.5 * TILE,
-      y: 7.5 * TILE,
-      dir: DIRS.UP,
-      inHideout: true,
-      releaseDelay: 250,
+      releaseDelay: 180,
       wrecked: false
     },
     {
@@ -385,9 +361,9 @@ function createGangsters() {
       bodyColor: '#1c1917',
       accentColor: '#f97316',
       skullColor: '#fef08a',
-      scatterTarget: { c: 1, r: 17 },
-      x: 9.5 * TILE,
-      y: 7.5 * TILE,
+      scatterTarget: { c: 1, r: 13 },
+      x: 5.5 * TILE,
+      y: 5.5 * TILE,
       dir: DIRS.UP,
       inHideout: true,
       releaseDelay: 380,
@@ -396,21 +372,21 @@ function createGangsters() {
   ];
 }
 
-// Ally Police Cruisers released from the Precinct Garage ('P' gate at row 13, col 8)
+// Ally Police Cruisers released from Precinct Gate ('P' at row 10, col 6)
 function createPoliceAllies() {
   return [
     {
       id: 'pol-1',
-      x: 8.5 * TILE,
-      y: 13.5 * TILE,
+      x: 6.5 * TILE,
+      y: 10.5 * TILE,
       dir: DIRS.LEFT,
       state: 'STANDBY',
       patrolTimer: 0
     },
     {
       id: 'pol-2',
-      x: 8.5 * TILE,
-      y: 13.5 * TILE,
+      x: 6.5 * TILE,
+      y: 10.5 * TILE,
       dir: DIRS.RIGHT,
       state: 'STANDBY',
       patrolTimer: 0
@@ -432,7 +408,7 @@ function updateHUD() {
   carsEl.textContent = Math.max(0, carsLeft);
 }
 
-function addExtraCar(sourceX = player.x, sourceY = player.y - 14) {
+function addExtraCar(sourceX = player.x, sourceY = player.y - 16) {
   if (carsLeft < 5) {
     carsLeft++;
     addPopup('1UP CAR!', sourceX, sourceY, '#00f5d4');
@@ -450,9 +426,9 @@ function addScore(pts, popupX = null, popupY = null, color = '#ffbe0b') {
     highScore = score;
     localStorage.setItem('muscle_heist_high', highScore);
   }
-  if (!extraCarAwarded && score >= 10000) {
+  if (!extraCarAwarded && score >= 8000) {
     extraCarAwarded = true;
-    addExtraCar(player.x, player.y - 16);
+    addExtraCar(player.x, player.y - 18);
   }
   if (popupX !== null && popupY !== null) {
     addPopup(`+${pts}`, popupX, popupY, color);
@@ -481,11 +457,11 @@ function buildMap() {
 }
 
 function resetPositions() {
-  player.x = 8.5 * TILE;
-  player.y = 15.5 * TILE;
+  player.x = 6.5 * TILE;
+  player.y = 13.5 * TILE;
   player.dir = DIRS.LEFT;
   player.nextDir = DIRS.LEFT;
-  player.speed = Math.min(1.85, 1.5 + (heat - 1) * 0.04);
+  player.speed = Math.min(2.15, 1.75 + (heat - 1) * 0.04);
 
   gangsters = createGangsters();
   policeAllies = createPoliceAllies();
@@ -502,14 +478,11 @@ function resetPositions() {
 
 function spawnBonusDrop() {
   const openTiles = [];
-
   for (let r = 1; r < ROWS - 1; r++) {
     for (let c = 1; c < COLS - 1; c++) {
-      // Avoid the side tunnel edge wrap zone, Gang Den (rows 6-8), and Precinct (rows 12-13)
-      const inCentralZone = (r >= 6 && r <= 8 && c >= 6 && c <= 10) ||
-        (r >= 12 && r <= 13 && c >= 7 && c <= 9);
+      const inCentralZone = (r >= 4 && r <= 6 && c >= 4 && c <= 8) ||
+        (r >= 10 && r <= 11 && c >= 5 && c <= 7);
       if (inCentralZone) continue;
-
       if (isWalkable(c, r, false, false)) {
         openTiles.push({ c, r });
       }
@@ -521,13 +494,13 @@ function spawnBonusDrop() {
     bonusItem.x = tileCenterX(pick.c);
     bonusItem.y = tileCenterY(pick.r);
   } else {
-    bonusItem.x = 8.5 * TILE;
-    bonusItem.y = 13.5 * TILE;
+    bonusItem.x = 6.5 * TILE;
+    bonusItem.y = 7.5 * TILE;
   }
 
   bonusItem.spawnCount++;
   bonusItem.active = true;
-  bonusItem.timer = 900; // 15 seconds at 60 FPS
+  bonusItem.timer = 900;
 
   if (bonusItem.spawnCount % 2 === 1) {
     bonusItem.kind = 'civilian';
@@ -544,17 +517,17 @@ function dispatchPoliceBackup(count = 1) {
     const cop = policeAllies[i];
     if (cop.state === 'STANDBY') {
       cop.state = 'EXITING';
-      cop.patrolTimer = 780;
-      cop.x = 8.5 * TILE;
-      cop.y = 13.5 * TILE;
+      cop.patrolTimer = 840;
+      cop.x = 6.5 * TILE;
+      cop.y = 10.5 * TILE;
       deployed++;
     } else if (cop.state === 'ACTIVE') {
-      cop.patrolTimer = Math.max(cop.patrolTimer, 660);
+      cop.patrolTimer = Math.max(cop.patrolTimer, 720);
       deployed++;
     }
   }
   if (deployed > 0) {
-    addPopup('POLICE BACKUP!', 8.5 * TILE, 12.5 * TILE, '#38bdf8');
+    addPopup('POLICE BACKUP!', 6.5 * TILE, 9.5 * TILE, '#38bdf8');
     playTone(580, 0.14, 'triangle', 920, 0.11);
   }
 }
@@ -572,7 +545,7 @@ function startNewGame() {
   updateHUD();
   overlay.classList.add('hidden');
   gameState = 'READY';
-  stateTimer = 90;
+  stateTimer = 80;
   playTone(220, 0.18, 'sawtooth', 440);
 }
 
@@ -583,14 +556,14 @@ function startNextHeat() {
   resetPositions();
   updateHUD();
   gameState = 'READY';
-  stateTimer = 90;
+  stateTimer = 80;
   playTone(330, 0.22, 'square', 660);
 }
 
 // Tile & Navigation Helpers
 function getTile(c, r) {
   if (r < 0 || r >= ROWS) return '#';
-  if (r === 7 && (c < 0 || c >= COLS)) return ' ';
+  if (r === 5 && (c < 0 || c >= COLS)) return ' ';
   if (c < 0 || c >= COLS) return '#';
   return map[r][c];
 }
@@ -686,7 +659,7 @@ canvas.addEventListener('touchend', (e) => {
   if (e.changedTouches.length === 0) return;
   const dx = e.changedTouches[0].clientX - touchStartX;
   const dy = e.changedTouches[0].clientY - touchStartY;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return;
   if (Math.abs(dx) > Math.abs(dy)) {
     steerPlayer(dx > 0 ? DIRS.RIGHT : DIRS.LEFT);
   } else {
@@ -694,7 +667,7 @@ canvas.addEventListener('touchend', (e) => {
   }
 }, { passive: true });
 
-// Player Movement & Pickup Logic
+// Player Movement & Pickup Logic (Wide 11px snap window for 34px mobile tiles)
 function updatePlayer() {
   const col = Math.floor(player.x / TILE);
   const row = Math.floor(player.y / TILE);
@@ -708,7 +681,7 @@ function updatePlayer() {
   }
 
   const distToCenter = Math.hypot(player.x - cx, player.y - cy);
-  if (player.nextDir !== player.dir && distToCenter <= 8.0) {
+  if (player.nextDir !== player.dir && distToCenter <= 11.0) {
     const targetC = col + player.nextDir.x;
     const targetR = row + player.nextDir.y;
     if (isWalkable(targetC, targetR, false, false)) {
@@ -720,7 +693,7 @@ function updatePlayer() {
     }
   }
 
-  const activeSpeed = nosTimer > 0 ? player.speed * 1.18 : player.speed;
+  const activeSpeed = nosTimer > 0 ? player.speed * 1.2 : player.speed;
   let nextX = player.x + player.dir.x * activeSpeed;
   let nextY = player.y + player.dir.y * activeSpeed;
 
@@ -764,42 +737,42 @@ function updatePlayer() {
     } else if (cell === 'o') {
       map[curR][curC] = ' ';
       lootCollected++;
-      nosTimer = Math.max(220, 480 - (heat - 1) * 35);
+      nosTimer = Math.max(320, 600 - (heat - 1) * 35);
       ramCombo = 0;
-      addScore(50, player.x, player.y - 10);
-      addPopup('NOS BOOST!', player.x, player.y - 24, '#00f5d4');
+      addScore(50, player.x, player.y - 12);
+      addPopup('NOS BOOST!', player.x, player.y - 28, '#00f5d4');
       playTone(190, 0.35, 'sawtooth', 760, 0.12);
     } else if (cell === 'b') {
       map[curR][curC] = ' ';
       lootCollected++;
-      addScore(150, player.x, player.y - 10, '#38bdf8');
+      addScore(150, player.x, player.y - 12, '#38bdf8');
       dispatchPoliceBackup(2);
     }
 
     const progress = lootCollected / Math.max(1, totalLoot);
-    if (!bonusItem.active && ((progress >= 0.3 && bonusItem.spawnCount === 0) ||
-      (progress >= 0.65 && bonusItem.spawnCount === 1))) {
+    if (!bonusItem.active && ((progress >= 0.25 && bonusItem.spawnCount === 0) ||
+      (progress >= 0.6 && bonusItem.spawnCount === 1))) {
       spawnBonusDrop();
     }
 
-    if (bonusItem.active && Math.hypot(player.x - bonusItem.x, player.y - bonusItem.y) < 16) {
+    if (bonusItem.active && Math.hypot(player.x - bonusItem.x, player.y - bonusItem.y) < 20) {
       const kind = bonusItem.kind;
       bonusItem.active = false;
       if (kind === 'civilian') {
-        addScore(500, bonusItem.x, bonusItem.y - 10, '#4ade80');
-        addPopup('VIP SAVED!', bonusItem.x, bonusItem.y - 24, '#4ade80');
+        addScore(500, bonusItem.x, bonusItem.y - 12, '#4ade80');
+        addPopup('VIP SAVED!', bonusItem.x, bonusItem.y - 28, '#4ade80');
         playTone(480, 0.2, 'square', 960, 0.11);
       } else if (kind === 'extraLife') {
-        addExtraCar(bonusItem.x, bonusItem.y - 14);
+        addExtraCar(bonusItem.x, bonusItem.y - 16);
       } else {
-        addScore(300 * Math.min(heat, 5), bonusItem.x, bonusItem.y - 10, '#ffbe0b');
+        addScore(300 * Math.min(heat, 5), bonusItem.x, bonusItem.y - 12, '#ffbe0b');
         playTone(440, 0.25, 'square', 1180, 0.11);
       }
     }
 
     if (lootCollected >= totalLoot) {
       gameState = 'STAGE_CLEAR';
-      stateTimer = 110;
+      stateTimer = 100;
       addPopup(`HEAT ${heat} CLEARED!`, canvas.width / 2, canvas.height / 2, '#00f5d4');
       playTone(330, 0.45, 'square', 990, 0.12);
     }
@@ -810,10 +783,10 @@ function updatePlayer() {
 function updateGasStations() {
   for (let i = 0; i < gasStations.length; i++) {
     const gs = gasStations[i];
-    if (gs.active && Math.hypot(player.x - gs.x, player.y - gs.y) < 16) {
+    if (gs.active && Math.hypot(player.x - gs.x, player.y - gs.y) < 20) {
       gs.active = false;
       playRefuelSound();
-      addExtraCar(gs.x, gs.y - 12);
+      addExtraCar(gs.x, gs.y - 14);
     }
   }
 }
@@ -821,7 +794,7 @@ function updateGasStations() {
 // Gangster AI Targeting & Movement
 function getGangsterTarget(gangster) {
   if (gangster.wrecked) {
-    return { c: 8, r: 7 };
+    return { c: 6, r: 5 };
   }
   if (!isChaseMode) {
     return gangster.scatterTarget;
@@ -834,38 +807,29 @@ function getGangsterTarget(gangster) {
     return { c: pCol, r: pRow };
   }
   if (gangster.id === 'viper') {
-    return { c: pCol + player.dir.x * 3, r: pRow + player.dir.y * 3 };
-  }
-  if (gangster.id === 'phantom') {
-    const leadC = pCol + player.dir.x * 2;
-    const leadR = pRow + player.dir.y * 2;
-    const leadGang = gangsters[0];
-    const gCol = Math.floor(leadGang.x / TILE);
-    const gRow = Math.floor(leadGang.y / TILE);
-    return { c: leadC + (leadC - gCol), r: leadR + (leadR - gRow) };
+    return { c: pCol + player.dir.x * 2, r: pRow + player.dir.y * 2 };
   }
 
   const dist = Math.hypot(pCol - Math.floor(gangster.x / TILE), pRow - Math.floor(gangster.y / TILE));
-  return dist > 4 ? { c: pCol, r: pRow } : gangster.scatterTarget;
+  return dist > 3 ? { c: pCol, r: pRow } : gangster.scatterTarget;
 }
 
 function updateGangsters() {
   modeTimer++;
   const cyclePos = modeTimer % 1200;
-  isChaseMode = cyclePos > 300;
+  isChaseMode = cyclePos > 420; // Longer scatter phases = easier escapes
 
-  const baseSpeed = Math.min(1.62, 1.28 + (heat - 1) * 0.045);
-  const elroyBoost = (totalLoot - lootCollected <= 15) ? 0.12 : 0;
+  const baseSpeed = Math.min(1.55, 1.15 + (heat - 1) * 0.045);
 
   gangsters.forEach((gangster) => {
     if (gangster.inHideout) {
       if (gangster.releaseDelay > 0) {
         gangster.releaseDelay--;
-        gangster.y = 7.5 * TILE + Math.sin(gangster.releaseDelay * 0.15) * 3;
+        gangster.y = 5.5 * TILE + Math.sin(gangster.releaseDelay * 0.15) * 3;
         return;
       }
-      const exitX = 8.5 * TILE;
-      const exitY = 5.5 * TILE;
+      const exitX = 6.5 * TILE;
+      const exitY = 3.5 * TILE;
       gangster.x += Math.sign(exitX - gangster.x) * Math.min(1.2, Math.abs(exitX - gangster.x));
       if (Math.abs(gangster.x - exitX) < 1) {
         gangster.x = exitX;
@@ -879,12 +843,12 @@ function updateGangsters() {
       return;
     }
 
-    if (gangster.wrecked && Math.hypot(gangster.x - 8.5 * TILE, gangster.y - 7.5 * TILE) < 12) {
+    if (gangster.wrecked && Math.hypot(gangster.x - 6.5 * TILE, gangster.y - 5.5 * TILE) < 14) {
       gangster.wrecked = false;
       gangster.inHideout = true;
-      gangster.releaseDelay = 60;
-      gangster.x = 8.5 * TILE;
-      gangster.y = 7.5 * TILE;
+      gangster.releaseDelay = 90;
+      gangster.x = 6.5 * TILE;
+      gangster.y = 5.5 * TILE;
       return;
     }
 
@@ -893,12 +857,11 @@ function updateGangsters() {
     const cx = tileCenterX(col);
     const cy = tileCenterY(row);
 
-    const inTunnel = (row === 7 && (col <= 2 || col >= 14));
+    const inTunnel = (row === 5 && (col <= 1 || col >= 11));
     let speed = baseSpeed;
-    if (gangster.id === 'reaper') speed += elroyBoost;
     if (gangster.wrecked) speed = 2.4;
-    else if (nosTimer > 0) speed *= 0.65;
-    else if (inTunnel) speed *= 0.58;
+    else if (nosTimer > 0) speed *= 0.6;
+    else if (inTunnel) speed *= 0.55;
 
     if (Math.hypot(gangster.x - cx, gangster.y - cy) <= speed * 0.7) {
       const candidates = [DIRS.UP, DIRS.LEFT, DIRS.DOWN, DIRS.RIGHT].filter((d) => {
@@ -942,12 +905,12 @@ function updateGangsters() {
     if (gangster.x < -TILE / 2) gangster.x = COLS * TILE + TILE / 2;
     else if (gangster.x > COLS * TILE + TILE / 2) gangster.x = -TILE / 2;
 
-    if (!gangster.wrecked && Math.hypot(player.x - gangster.x, player.y - gangster.y) < 16) {
+    if (!gangster.wrecked && Math.hypot(player.x - gangster.x, player.y - gangster.y) < 20) {
       if (nosTimer > 0) {
         gangster.wrecked = true;
         ramCombo++;
         const bonus = 200 * Math.pow(2, ramCombo - 1);
-        addScore(bonus, gangster.x, gangster.y - 12, '#00f5d4');
+        addScore(bonus, gangster.x, gangster.y - 14, '#00f5d4');
         if (ramCombo >= 2) {
           dispatchPoliceBackup(1);
         }
@@ -970,12 +933,12 @@ function updatePoliceAllies() {
     if (cop.state === 'STANDBY') return;
 
     if (cop.state === 'EXITING') {
-      const exitX = 8.5 * TILE;
-      const exitY = 12.5 * TILE;
-      cop.x += Math.sign(exitX - cop.x) * Math.min(1.3, Math.abs(exitX - cop.x));
+      const exitX = 6.5 * TILE;
+      const exitY = 9.5 * TILE;
+      cop.x += Math.sign(exitX - cop.x) * Math.min(1.4, Math.abs(exitX - cop.x));
       if (Math.abs(cop.x - exitX) < 1) {
         cop.x = exitX;
-        cop.y -= 1.3;
+        cop.y -= 1.4;
         if (cop.y <= exitY) {
           cop.y = exitY;
           cop.state = 'ACTIVE';
@@ -993,9 +956,9 @@ function updatePoliceAllies() {
     }
 
     if (cop.state === 'RETURNING') {
-      const homeX = 8.5 * TILE;
-      const homeY = 13.5 * TILE;
-      if (Math.hypot(cop.x - homeX, cop.y - homeY) < 14) {
+      const homeX = 6.5 * TILE;
+      const homeY = 10.5 * TILE;
+      if (Math.hypot(cop.x - homeX, cop.y - homeY) < 16) {
         cop.x = homeX;
         cop.y = homeY;
         cop.state = 'STANDBY';
@@ -1016,14 +979,14 @@ function updatePoliceAllies() {
     }
 
     const goal = cop.state === 'RETURNING' || !targetGang
-      ? { c: 8, r: 13 }
+      ? { c: 6, r: 10 }
       : { c: Math.floor(targetGang.x / TILE), r: Math.floor(targetGang.y / TILE) };
 
     const col = Math.floor(cop.x / TILE);
     const row = Math.floor(cop.y / TILE);
     const cx = tileCenterX(col);
     const cy = tileCenterY(row);
-    const speed = cop.state === 'RETURNING' ? 1.75 : 1.38;
+    const speed = cop.state === 'RETURNING' ? 1.85 : 1.5;
 
     if (Math.hypot(cop.x - cx, cop.y - cy) <= speed * 0.7) {
       const allowGate = cop.state === 'RETURNING';
@@ -1058,10 +1021,10 @@ function updatePoliceAllies() {
     if (cop.x < -TILE / 2) cop.x = COLS * TILE + TILE / 2;
     else if (cop.x > COLS * TILE + TILE / 2) cop.x = -TILE / 2;
 
-    if (cop.state === 'ACTIVE' && targetGang && Math.hypot(cop.x - targetGang.x, cop.y - targetGang.y) < 16) {
+    if (cop.state === 'ACTIVE' && targetGang && Math.hypot(cop.x - targetGang.x, cop.y - targetGang.y) < 20) {
       targetGang.wrecked = true;
-      addScore(250, targetGang.x, targetGang.y - 12, '#38bdf8');
-      addPopup('COP TAKEDOWN!', targetGang.x, targetGang.y - 24, '#38bdf8');
+      addScore(250, targetGang.x, targetGang.y - 14, '#38bdf8');
+      addPopup('COP TAKEDOWN!', targetGang.x, targetGang.y - 28, '#38bdf8');
       playTone(180, 0.22, 'square', 640, 0.12);
     }
   });
@@ -1113,7 +1076,7 @@ function update() {
       } else {
         resetPositions();
         gameState = 'READY';
-        stateTimer = 85;
+        stateTimer = 80;
       }
     }
     updateContinuousAudio();
@@ -1145,7 +1108,7 @@ function update() {
   updateContinuousAudio();
 }
 
-// Rendering
+// Rendering (Scaled up ~1.48x for chunky, readable mobile visuals)
 function drawMap() {
   ctx.fillStyle = '#090c12';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1164,7 +1127,7 @@ function drawMap() {
         ctx.fillStyle = blockFill;
         ctx.fillRect(x, y, TILE, TILE);
         ctx.strokeStyle = curbStroke;
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 2;
 
         if (getTile(c, r - 1) !== '#') {
           ctx.beginPath(); ctx.moveTo(x, y + 1); ctx.lineTo(x + TILE, y + 1); ctx.stroke();
@@ -1180,37 +1143,37 @@ function drawMap() {
         }
       } else if (cell === '=') {
         ctx.fillStyle = '#ff0055';
-        ctx.fillRect(x, y + 10, TILE, 6);
+        ctx.fillRect(x, y + 14, TILE, 6);
       } else if (cell === 'P') {
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(x, y + 10, TILE, 6);
+        ctx.fillRect(x, y + 14, TILE, 6);
       } else if (cell === '.') {
         ctx.fillStyle = '#2ec4b6';
-        ctx.fillRect(x + 10, y + 10, 6, 6);
+        ctx.fillRect(x + 13, y + 13, 8, 8);
       } else if (cell === 'o') {
-        const pulse = Math.sin(animTick * 0.18) * 1.5;
+        const pulse = Math.sin(animTick * 0.18) * 2;
         ctx.fillStyle = '#00f5d4';
         ctx.beginPath();
-        ctx.arc(x + TILE / 2, y + TILE / 2, 7 + pulse * 0.4, 0, Math.PI * 2);
+        ctx.arc(x + TILE / 2, y + TILE / 2, 9 + pulse * 0.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x + 12, y + 8, 3, 4);
+        ctx.fillRect(x + 15, y + 10, 4, 5);
       } else if (cell === 'b') {
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(x + 6, y + 6, 14, 14);
+        ctx.fillRect(x + 8, y + 8, 18, 18);
         ctx.fillStyle = '#ef4444';
-        ctx.fillRect(x + 8, y + 8, 4, 4);
+        ctx.fillRect(x + 11, y + 11, 5, 5);
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x + 14, y + 8, 4, 4);
+        ctx.fillRect(x + 18, y + 11, 5, 5);
       }
     }
   }
 
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.28)';
-  ctx.font = 'bold 8px Courier New';
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.32)';
+  ctx.font = 'bold 9px Courier New';
   ctx.textAlign = 'center';
-  ctx.fillText('GANG DEN', 8.5 * TILE, 7.8 * TILE);
-  ctx.fillText('PRECINCT', 8.5 * TILE, 14.3 * TILE);
+  ctx.fillText('GANG DEN', 6.5 * TILE, 5.8 * TILE);
+  ctx.fillText('PRECINCT', 6.5 * TILE, 10.8 * TILE);
 }
 
 function drawGasStations() {
@@ -1218,18 +1181,18 @@ function drawGasStations() {
     ctx.save();
     ctx.translate(gs.x, gs.y);
 
-    ctx.fillStyle = gs.active ? 'rgba(255, 190, 11, 0.24)' : 'rgba(100, 116, 139, 0.14)';
+    ctx.fillStyle = gs.active ? 'rgba(255, 190, 11, 0.25)' : 'rgba(100, 116, 139, 0.14)';
     ctx.strokeStyle = gs.active ? '#ffbe0b' : '#475569';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(-12, -12, 24, 24, 4);
+    ctx.roundRect(-15, -15, 30, 30, 5);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = gs.active ? '#ffbe0b' : '#64748b';
-    ctx.font = 'bold 8px Courier New';
+    ctx.font = 'bold 10px Courier New';
     ctx.textAlign = 'center';
-    ctx.fillText(gs.active ? 'GAS' : 'USED', 0, 3);
+    ctx.fillText(gs.active ? 'GAS' : 'USED', 0, 4);
 
     ctx.restore();
   });
@@ -1237,41 +1200,47 @@ function drawGasStations() {
 
 function drawBonusDrop() {
   if (!bonusItem.active) return;
-  const bob = Math.sin(animTick * 0.2) * 2.5;
+  const bob = Math.sin(animTick * 0.2) * 3;
   const x = bonusItem.x;
   const y = bonusItem.y + bob;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1.35, 1.35);
 
   if (bonusItem.kind === 'civilian') {
     ctx.fillStyle = '#4ade80';
     ctx.beginPath();
-    ctx.arc(x, y - 5, 4, 0, Math.PI * 2);
+    ctx.arc(0, -5, 4.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillRect(x - 3, y - 1, 6, 7);
-    const wave = Math.sin(animTick * 0.35) * 3;
+    ctx.fillRect(-3.5, -1, 7, 8);
+    const wave = Math.sin(animTick * 0.35) * 3.5;
     ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(x - 3, y);
-    ctx.lineTo(x - 8, y - 4 + wave);
-    ctx.moveTo(x + 3, y);
-    ctx.lineTo(x + 8, y - 4 - wave);
+    ctx.moveTo(-3.5, 0);
+    ctx.lineTo(-9, -4 + wave);
+    ctx.moveTo(3.5, 0);
+    ctx.lineTo(9, -4 - wave);
     ctx.stroke();
   } else if (bonusItem.kind === 'extraLife') {
     ctx.fillStyle = '#00f5d4';
-    ctx.fillRect(x - 9, y - 5, 18, 10);
+    ctx.fillRect(-10, -6, 20, 12);
     ctx.fillStyle = '#090c12';
-    ctx.font = 'bold 8px Courier New';
+    ctx.font = 'bold 9px Courier New';
     ctx.textAlign = 'center';
-    ctx.fillText('1UP', x, y + 3);
+    ctx.fillText('1UP', 0, 3);
   } else {
     ctx.fillStyle = '#ffbe0b';
-    ctx.fillRect(x - 9, y - 6, 18, 12);
+    ctx.fillRect(-10, -7, 20, 14);
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(x - 9, y - 6, 18, 12);
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(-10, -7, 20, 14);
     ctx.fillStyle = '#090c12';
-    ctx.fillRect(x - 3, y - 9, 6, 3);
+    ctx.fillRect(-3, -10, 6, 3);
   }
+
+  ctx.restore();
 }
 
 function drawMuscleCar() {
@@ -1280,10 +1249,10 @@ function drawMuscleCar() {
   ctx.save();
   ctx.translate(player.x, player.y);
   ctx.rotate(player.dir.angle);
-  ctx.scale(1.18, 1.18);
+  ctx.scale(1.48, 1.48);
 
   const beamGrad = ctx.createLinearGradient(11, 0, 44, 0);
-  beamGrad.addColorStop(0, 'rgba(255, 243, 176, 0.4)');
+  beamGrad.addColorStop(0, 'rgba(255, 243, 176, 0.42)');
   beamGrad.addColorStop(1, 'rgba(255, 243, 176, 0)');
   ctx.fillStyle = beamGrad;
   ctx.beginPath();
@@ -1383,10 +1352,10 @@ function drawMuscleCar() {
 function drawGangsterCar(gangster) {
   ctx.save();
   ctx.translate(gangster.x, gangster.y);
-  ctx.scale(1.15, 1.15);
+  ctx.scale(1.44, 1.44);
 
   const vulnerable = nosTimer > 0 && !gangster.wrecked;
-  const flashingEnd = vulnerable && nosTimer < 120 && Math.floor(nosTimer / 8) % 2 === 0;
+  const flashingEnd = vulnerable && nosTimer < 140 && Math.floor(nosTimer / 8) % 2 === 0;
 
   if (gangster.wrecked) {
     ctx.fillStyle = '#475569';
@@ -1405,7 +1374,7 @@ function drawGangsterCar(gangster) {
 
   ctx.fillStyle = vulnerable ? (flashingEnd ? '#ffffff' : '#2563eb') : gangster.bodyColor;
   ctx.strokeStyle = vulnerable ? '#93c5fd' : gangster.accentColor;
-  ctx.lineWidth = 1;
+  ctx.lineWidth = 1.1;
   ctx.beginPath();
   ctx.roundRect(-11, -7, 22, 14, 3);
   ctx.fill();
@@ -1435,7 +1404,7 @@ function drawPoliceAlly(cop) {
   ctx.save();
   ctx.translate(cop.x, cop.y);
   ctx.rotate(cop.dir.angle);
-  ctx.scale(1.15, 1.15);
+  ctx.scale(1.44, 1.44);
 
   ctx.fillStyle = '#05070a';
   ctx.fillRect(-8, -8, 5.5, 16);
@@ -1443,7 +1412,7 @@ function drawPoliceAlly(cop) {
 
   ctx.fillStyle = '#f8fafc';
   ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 1;
+  ctx.lineWidth = 1.1;
   ctx.beginPath();
   ctx.roundRect(-10.5, -6.8, 21, 13.6, 2.5);
   ctx.fill();
@@ -1467,7 +1436,7 @@ function draw() {
 
   skidMarks.forEach((s) => {
     ctx.fillStyle = `rgba(30, 41, 59, ${s.alpha})`;
-    ctx.fillRect(s.x - 3, s.y - 3, 6, 6);
+    ctx.fillRect(s.x - 4, s.y - 4, 8, 8);
   });
 
   drawBonusDrop();
@@ -1478,7 +1447,7 @@ function draw() {
 
   floatingPopups.forEach((p) => {
     ctx.fillStyle = p.color;
-    ctx.font = 'bold 12px Courier New';
+    ctx.font = 'bold 14px Courier New';
     ctx.textAlign = 'center';
     ctx.fillText(p.text, p.x, p.y);
   });
@@ -1486,14 +1455,14 @@ function draw() {
   if (gameState === 'READY') {
     const sectorLabel = heat % 2 === 0 ? 'HIGHWAY OVERPASS' : 'DOWNTOWN GRID';
     ctx.fillStyle = '#ffbe0b';
-    ctx.font = 'bold 16px Courier New';
+    ctx.font = 'bold 18px Courier New';
     ctx.textAlign = 'center';
-    ctx.fillText(`HEAT ${heat} - ${sectorLabel}`, canvas.width / 2, 11.5 * TILE);
+    ctx.fillText(`HEAT ${heat} - ${sectorLabel}`, canvas.width / 2, 7.5 * TILE);
   } else if (gameState === 'STAGE_CLEAR') {
     ctx.fillStyle = '#00f5d4';
-    ctx.font = 'bold 17px Courier New';
+    ctx.font = 'bold 19px Courier New';
     ctx.textAlign = 'center';
-    ctx.fillText('ALL LOOT SECURED!', canvas.width / 2, 11.5 * TILE);
+    ctx.fillText('ALL LOOT SECURED!', canvas.width / 2, 7.5 * TILE);
   }
 }
 
