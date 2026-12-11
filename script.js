@@ -12,7 +12,7 @@ const overlayTitle = document.getElementById('overlay-title');
 const overlaySub = document.getElementById('overlay-sub');
 const btnMute = document.getElementById('btn-mute');
 
-// Grid Constants (13 cols x 15 rows @ 34px = 442 x 510 — large mobile-friendly scale)
+// Grid Constants (13 cols x 15 rows @ 34px = 442 x 510)
 const TILE = 34;
 const COLS = 13;
 const ROWS = 15;
@@ -83,7 +83,9 @@ const synth = {
 };
 
 function updateMuteUI() {
-  btnMute.textContent = isMuted ? 'SOUND: OFF' : 'SOUND: ON';
+  if (btnMute) {
+    btnMute.textContent = isMuted ? 'SOUND: OFF' : 'SOUND: ON';
+  }
 }
 updateMuteUI();
 
@@ -169,10 +171,12 @@ function toggleMute() {
   }
 }
 
-btnMute.addEventListener('click', (e) => {
-  e.stopPropagation();
-  toggleMute();
-});
+if (btnMute) {
+  btnMute.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleMute();
+  });
+}
 
 function playTone(freq, duration, type = 'square', slideTo = null, volume = 0.09) {
   if (isMuted || !audioCtx) return;
@@ -212,13 +216,13 @@ function playTireScreech(intensity = 1) {
   const src = audioCtx.createBufferSource();
   src.buffer = noiseBuffer;
 
-  const filter = ctx.createBiquadFilter();
+  const filter = audioCtx.createBiquadFilter();
   filter.type = 'bandpass';
   filter.frequency.setValueAtTime(1550, now);
   filter.frequency.exponentialRampToValueAtTime(1180, now + 0.11);
   filter.Q.value = 6.5;
 
-  const gain = ctx.createGain();
+  const gain = audioCtx.createGain();
   const peak = Math.min(0.05, 0.025 * intensity);
   gain.gain.setValueAtTime(0.001, now);
   gain.gain.linearRampToValueAtTime(peak, now + 0.015);
@@ -226,7 +230,7 @@ function playTireScreech(intensity = 1) {
 
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(audioCtx.destination);
 
   src.start(now);
   src.stop(now + 0.13);
@@ -309,7 +313,7 @@ const bonusItem = {
   spawnCount: 0
 };
 
-// Two Gas Stations at the top corners (1.5, 1.5) and (11.5, 1.5), opposite the bottom Precinct
+// Two Gas Stations at the top corners (1.5, 1.5) and (11.5, 1.5)
 const gasStations = [
   { id: 'gas-nw', x: 1.5 * TILE, y: 1.5 * TILE, active: true },
   { id: 'gas-ne', x: 11.5 * TILE, y: 1.5 * TILE, active: true }
@@ -324,7 +328,7 @@ const player = {
   speed: 1.75
 };
 
-// 3 Rival Gangster Skull Cruisers (gentler count & staggered release for fun mobile play)
+// 3 Rival Gangster Skull Cruisers
 function createGangsters() {
   return [
     {
@@ -402,10 +406,10 @@ function formatScore(num) {
 }
 
 function updateHUD() {
-  scoreEl.textContent = formatScore(score);
-  highScoreEl.textContent = formatScore(highScore);
-  heatEl.textContent = heat;
-  carsEl.textContent = Math.max(0, carsLeft);
+  if (scoreEl) scoreEl.textContent = formatScore(score);
+  if (highScoreEl) highScoreEl.textContent = formatScore(highScore);
+  if (heatEl) heatEl.textContent = heat;
+  if (carsEl) carsEl.textContent = Math.max(0, carsLeft);
 }
 
 function addExtraCar(sourceX = player.x, sourceY = player.y - 16) {
@@ -504,7 +508,6 @@ function spawnBonusDrop() {
   bonusItem.active = true;
   bonusItem.timer = 1200; // 20 seconds on screen
 
-  // 1st drop each heat is always the VIP civilian to save
   if (bonusItem.spawnCount === 1 || bonusItem.spawnCount % 2 === 1) {
     bonusItem.kind = 'civilian';
   } else if (carsLeft < 4) {
@@ -546,7 +549,7 @@ function startNewGame() {
   buildMap();
   resetPositions();
   updateHUD();
-  overlay.classList.add('hidden');
+  if (overlay) overlay.classList.add('hidden');
   gameState = 'READY';
   stateTimer = 80;
   playTone(220, 0.18, 'sawtooth', 440);
@@ -555,6 +558,7 @@ function startNewGame() {
 function startNextHeat() {
   heat++;
   bonusItem.active = false;
+  bonusItem.spawnCount = 0;
   buildMap();
   resetPositions();
   updateHUD();
@@ -628,11 +632,13 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-overlay.addEventListener('click', () => {
-  if (gameState === 'START' || gameState === 'GAMEOVER') {
-    startNewGame();
-  }
-});
+if (overlay) {
+  overlay.addEventListener('click', () => {
+    if (gameState === 'START' || gameState === 'GAMEOVER') {
+      startNewGame();
+    }
+  });
+}
 
 function bindTouchBtn(id, dir) {
   const btn = document.getElementById(id);
@@ -823,7 +829,7 @@ function getGangsterTarget(gangster) {
 function updateGangsters() {
   modeTimer++;
   const cyclePos = modeTimer % 1200;
-  isChaseMode = cyclePos > 420; // Longer scatter phases = easier escapes
+  isChaseMode = cyclePos > 420;
 
   const baseSpeed = Math.min(1.55, 1.15 + (heat - 1) * 0.045);
 
@@ -1076,9 +1082,9 @@ function update() {
     if (stateTimer <= 0) {
       if (carsLeft <= 0) {
         gameState = 'GAMEOVER';
-        overlayTitle.textContent = 'BUSTED!';
-        overlaySub.textContent = `FINAL SCORE: ${formatScore(score)} - TAP TO RETRY`;
-        overlay.classList.remove('hidden');
+        if (overlayTitle) overlayTitle.textContent = 'BUSTED!';
+        if (overlaySub) overlaySub.textContent = `FINAL SCORE: ${formatScore(score)} - TAP TO RETRY`;
+        if (overlay) overlay.classList.remove('hidden');
       } else {
         resetPositions();
         gameState = 'READY';
@@ -1114,7 +1120,7 @@ function update() {
   updateContinuousAudio();
 }
 
-// Rendering (Scaled up ~1.48x for chunky, readable mobile visuals)
+// Rendering
 function drawMap() {
   ctx.fillStyle = '#090c12';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1215,7 +1221,6 @@ function drawBonusDrop() {
   ctx.scale(1.35, 1.35);
 
   if (bonusItem.kind === 'civilian') {
-    // Insert pulsing beacon ring right here at the top of the 'civilian' branch:
     const ringRadius = 11 + Math.sin(animTick * 0.2) * 2.5;
     ctx.strokeStyle = 'rgba(74, 222, 128, 0.65)';
     ctx.lineWidth = 1.5;
@@ -1223,7 +1228,6 @@ function drawBonusDrop() {
     ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Existing VIP head, body, and waving arms below:
     ctx.fillStyle = '#4ade80';
     ctx.beginPath();
     ctx.arc(0, -5, 4.5, 0, Math.PI * 2);
@@ -1239,11 +1243,20 @@ function drawBonusDrop() {
     ctx.lineTo(9, -4 - wave);
     ctx.stroke();
   } else if (bonusItem.kind === 'extraLife') {
-    // Keep existing 1UP branch unchanged
-    ...
+    ctx.fillStyle = '#00f5d4';
+    ctx.fillRect(-10, -6, 20, 12);
+    ctx.fillStyle = '#090c12';
+    ctx.font = 'bold 9px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText('1UP', 0, 3);
   } else {
-    // Keep existing cash branch unchanged
-    ...
+    ctx.fillStyle = '#ffbe0b';
+    ctx.fillRect(-10, -7, 20, 14);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(-10, -7, 20, 14);
+    ctx.fillStyle = '#090c12';
+    ctx.fillRect(-3, -10, 6, 3);
   }
 
   ctx.restore();
@@ -1472,7 +1485,7 @@ function draw() {
   }
 }
 
-// 60 Hz Fixed-Timestep Loop with Single-Instance Guard
+// 60 Hz Fixed-Timestep Loop with Safe Guard
 const FIXED_STEP_MS = 1000 / 60;
 let lastFrameTime = performance.now();
 let accumulator = 0;
