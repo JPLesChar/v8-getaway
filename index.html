@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>MUSCLE HEIST - JPL Arcade</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#10141d">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <main class="cabinet" id="cabinet">
+    <header class="hud">
+      <div class="title-bar">
+        <h1>MUSCLE HEIST</h1>
+        <button id="btn-mute" type="button">SOUND: ON</button>
+      </div>
+      <div class="stats">
+        <div><span>SCORE</span><strong id="score">00000</strong></div>
+        <div><span>HIGH</span><strong id="high-score">00000</strong></div>
+        <div><span>HEAT</span><strong id="heat">1</strong></div>
+        <div><span>CARS</span><strong id="cars">3</strong></div>
+      </div>
+    </header>
+
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" width="448" height="496"></canvas>
+      <div id="overlay" class="overlay">
+        <h2 id="overlay-title">MUSCLE HEIST</h2>
+        <p id="overlay-sub">PRESS [SPACE] OR TAP TO START</p>
+      </div>
+    </div>
+
+    <div class="touch-pad" aria-label="Touch Controls">
+      <button id="btn-up" type="button">UP</button>
+      <div class="touch-row">
+        <button id="btn-left" type="button">LEFT</button>
+        <button id="btn-down" type="button">DOWN</button>
+        <button id="btn-right" type="button">RIGHT</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js').catch((err) => {
+          console.error('Service worker registration failed:', err);
+        });
+      });
+    }
+  </script>
+</body>
+
+</html>
