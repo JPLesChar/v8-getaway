@@ -18,44 +18,83 @@ const COLS = 28;
 const ROWS = 31;
 
 // Tile Legend:
-// '#' = City Block Wall
+// '#' = City Block / Highway Overpass Barrier
 // '.' = Stolen Cash Stack
 // 'o' = NOS Canister
 // ' ' = Open Road / Tunnel
 // '=' = Precinct Garage Gate
-const LEVEL_TEMPLATE = [
-  "############################",
-  "#............##............#",
-  "#.####.#####.##.#####.####.#",
-  "#o####.#####.##.#####.####o#",
-  "#.####.#####.##.#####.####.#",
-  "#..........................#",
-  "#.####.##.########.##.####.#",
-  "#.####.##.########.##.####.#",
-  "#......##....##....##......#",
-  "######.##### ## #####.######",
-  "     #.##### ## #####.#     ",
-  "     #.##          ##.#     ",
-  "     #.## ###==### ##.#     ",
-  "######.## #      # ##.######",
-  "      .   #      #   .      ",
-  "######.## #      # ##.######",
-  "     #.## ######## ##.#     ",
-  "     #.##          ##.#     ",
-  "     #.## ######## ##.#     ",
-  "######.## ######## ##.######",
-  "#............##............#",
-  "#.####.#####.##.#####.####.#",
-  "#.####.#####.##.#####.####.#",
-  "#o..##.......  .......##..o#",
-  "###.##.##.########.##.##.###",
-  "###.##.##.########.##.##.###",
-  "#......##....##....##......#",
-  "#.##########.##.##########.#",
-  "#.##########.##.##########.#",
-  "#..........................#",
-  "############################"
-];
+const MAPS = {
+  downtown: [
+    "############################",
+    "#............##............#",
+    "#.####.#####.##.#####.####.#",
+    "#o####.#####.##.#####.####o#",
+    "#.####.#####.##.#####.####.#",
+    "#..........................#",
+    "#.####.##.########.##.####.#",
+    "#.####.##.########.##.####.#",
+    "#......##....##....##......#",
+    "######.##### ## #####.######",
+    "     #.##### ## #####.#     ",
+    "     #.##          ##.#     ",
+    "     #.## ###==### ##.#     ",
+    "######.## #      # ##.######",
+    "      .   #      #   .      ",
+    "######.## #      # ##.######",
+    "     #.## ######## ##.#     ",
+    "     #.##          ##.#     ",
+    "     #.## ######## ##.#     ",
+    "######.## ######## ##.######",
+    "#............##............#",
+    "#.####.#####.##.#####.####.#",
+    "#.####.#####.##.#####.####.#",
+    "#o..##.......  .......##..o#",
+    "###.##.##.########.##.##.###",
+    "###.##.##.########.##.##.###",
+    "#......##....##....##......#",
+    "#.##########.##.##########.#",
+    "#.##########.##.##########.#",
+    "#..........................#",
+    "############################"
+  ],
+  overpass: [
+    "############################",
+    "#.....##............##.....#",
+    "#.###.##.##########.##.###.#",
+    "#o###....####  ####....###o#",
+    "#.###.####..####..####.###.#",
+    "#......##....##....##......#",
+    "####..####.######.####..####",
+    "####..####.######.####..####",
+    "#.....##............##.....#",
+    "######.##### ## #####.######",
+    "     #.##### ## #####.#     ",
+    "     #.##          ##.#     ",
+    "     #.## ###==### ##.#     ",
+    "######.## #      # ##.######",
+    "      .   #      #   .      ",
+    "######.## #      # ##.######",
+    "     #.## ######## ##.#     ",
+    "     #.##          ##.#     ",
+    "     #.## ######## ##.#     ",
+    "######.## ######## ##.######",
+    "#............##............#",
+    "#.######.##########.######.#",
+    "#.######.##########.######.#",
+    "#o...##......  ......##...o#",
+    "##.#.##.############.##.#.##",
+    "##.#.##.############.##.#.##",
+    "#....##......##......##....#",
+    "#.##########.##.##########.#",
+    "#.##########.##.##########.#",
+    "#..........................#",
+    "############################"
+  ]
+};
+
+function getActiveTemplate() {
+  return heat % 2 === 0 ? MAPS.overpass : MAPS.downtown;
+}
 
 // Web Audio Retro Synthesizer (SFX + Continuous Engine Rumble + Proximity Siren)
 let audioCtx = null;
@@ -89,7 +128,6 @@ function createNoiseBuffer(ctx) {
 }
 
 function setupContinuousLoops(ctx) {
-  // 1. Subtle low-pass engine rumble
   const engineOsc = ctx.createOscillator();
   const engineFilter = ctx.createBiquadFilter();
   const engineGain = ctx.createGain();
@@ -107,7 +145,6 @@ function setupContinuousLoops(ctx) {
   engineGain.connect(ctx.destination);
   engineOsc.start();
 
-  // 2. Proximity police siren wail
   const sirenOsc = ctx.createOscillator();
   const sirenGain = ctx.createGain();
 
@@ -224,14 +261,12 @@ function updateContinuousAudio() {
 
   const now = audioCtx.currentTime;
 
-  // Engine rumble scales gently with NOS boost and heat level
   const basePitch = 40 + (heat - 1) * 2.5 + (nosTimer > 0 ? 18 : 6);
   const rumblePulse = Math.sin(animTick * 0.45) * 2.2;
   synth.engineOsc.frequency.setTargetAtTime(Math.max(32, basePitch + rumblePulse), now, 0.04);
   synth.engineFilter.frequency.setTargetAtTime(nosTimer > 0 ? 195 : 135, now, 0.05);
   synth.engineGain.gain.setTargetAtTime(nosTimer > 0 ? 0.028 : 0.018, now, 0.06);
 
-  // Proximity siren based on closest active patrol cruiser
   let closestDistTiles = Infinity;
   for (let i = 0; i < cruisers.length; i++) {
     const c = cruisers[i];
@@ -242,7 +277,6 @@ function updateContinuousAudio() {
     }
   }
 
-  // Siren fades in inside 9 tiles (~144 px) and peaks near 2 tiles
   const maxSirenRange = 9;
   if (closestDistTiles < maxSirenRange) {
     const proximity = Math.max(0, Math.min(1, 1 - (closestDistTiles - 1.5) / (maxSirenRange - 1.5)));
@@ -401,11 +435,12 @@ function addPopup(text, x, y, color = '#ffffff') {
 }
 
 function buildMap() {
+  const template = getActiveTemplate();
   map = [];
   totalLoot = 0;
   lootCollected = 0;
   for (let r = 0; r < ROWS; r++) {
-    const row = LEVEL_TEMPLATE[r].split('');
+    const row = template[r].split('');
     for (let c = 0; c < COLS; c++) {
       if (row[c] === '.' || row[c] === 'o') {
         totalLoot++;
@@ -464,7 +499,6 @@ function startNextHeat() {
 // Tile & Navigation Helpers
 function getTile(c, r) {
   if (r < 0 || r >= ROWS) return '#';
-  // Horizontal highway warp tunnel on row 14
   if (r === 14 && (c < 0 || c >= COLS)) return ' ';
   if (c < 0 || c >= COLS) return '#';
   return map[r][c];
@@ -547,7 +581,6 @@ bindTouchBtn('btn-down', DIRS.DOWN);
 bindTouchBtn('btn-left', DIRS.LEFT);
 bindTouchBtn('btn-right', DIRS.RIGHT);
 
-// Swipe gesture support on the canvas
 let touchStartX = 0;
 let touchStartY = 0;
 canvas.addEventListener('touchstart', (e) => {
@@ -576,14 +609,12 @@ function updatePlayer() {
   const cx = tileCenterX(col);
   const cy = tileCenterY(row);
 
-  // Instant reverse allowed mid-street
   if (isOpposite(player.dir, player.nextDir)) {
     player.dir = player.nextDir;
     skidMarks.push({ x: player.x, y: player.y, alpha: 0.55 });
     playTireScreech(1.1);
   }
 
-  // Corner pre-turn buffering near tile center
   const distToCenter = Math.hypot(player.x - cx, player.y - cy);
   if (player.nextDir !== player.dir && distToCenter <= 3.5) {
     const targetC = col + player.nextDir.x;
@@ -601,14 +632,12 @@ function updatePlayer() {
   let nextX = player.x + player.dir.x * activeSpeed;
   let nextY = player.y + player.dir.y * activeSpeed;
 
-  // Keep perpendicular axis aligned to lane center
   if (player.dir.x !== 0) {
     nextY += (cy - nextY) * 0.35;
   } else if (player.dir.y !== 0) {
     nextX += (cx - nextX) * 0.35;
   }
 
-  // Stop cleanly at block wall center
   const aheadC = col + player.dir.x;
   const aheadR = row + player.dir.y;
   if (!isWalkable(aheadC, aheadR, false)) {
@@ -621,19 +650,16 @@ function updatePlayer() {
   player.x = nextX;
   player.y = nextY;
 
-  // Highway Warp Tunnel Wrap
   if (player.x < -TILE / 2) {
     player.x = COLS * TILE + TILE / 2;
   } else if (player.x > COLS * TILE + TILE / 2) {
     player.x = -TILE / 2;
   }
 
-  // Leave subtle NOS tire trails
   if (nosTimer > 0 && Math.random() < 0.45) {
     skidMarks.push({ x: player.x, y: player.y, alpha: 0.35 });
   }
 
-  // Collect Loot on Current Tile
   const curC = Math.floor(player.x / TILE);
   const curR = Math.floor(player.y / TILE);
   if (curR >= 0 && curR < ROWS && curC >= 0 && curC < COLS) {
@@ -653,24 +679,21 @@ function updatePlayer() {
       playTone(190, 0.35, 'sawtooth', 760, 0.12);
     }
 
-    // Spawn Contraband Bonus at 70 and 170 loot collected
     if ((lootCollected === 70 && !contraband.spawnedFirst) ||
       (lootCollected === 170 && !contraband.spawnedSecond)) {
       if (lootCollected === 70) contraband.spawnedFirst = true;
       else contraband.spawnedSecond = true;
       contraband.active = true;
-      contraband.timer = 540; // 9 seconds
+      contraband.timer = 540;
       contraband.points = 300 * Math.min(heat, 5);
     }
 
-    // Collect Contraband Bonus
     if (contraband.active && Math.hypot(player.x - contraband.x, player.y - contraband.y) < 12) {
       contraband.active = false;
       addScore(contraband.points, contraband.x, contraband.y - 8);
       playTone(440, 0.25, 'square', 1180, 0.11);
     }
 
-    // Check Heat Cleared
     if (lootCollected >= totalLoot) {
       gameState = 'STAGE_CLEAR';
       stateTimer = 110;
@@ -683,7 +706,7 @@ function updatePlayer() {
 // Highway Patrol AI & Movement
 function getCruiserTarget(cruiser) {
   if (cruiser.wrecked) {
-    return { c: 14, r: 14 }; // Limp back to Precinct Garage
+    return { c: 14, r: 14 };
   }
   if (!isChaseMode) {
     return cruiser.scatterTarget;
@@ -715,7 +738,6 @@ function getCruiserTarget(cruiser) {
     };
   }
 
-  // County Sheriff: chases until within 6 tiles, then retreats to corner beat
   const dist = Math.hypot(pCol - Math.floor(cruiser.x / TILE), pRow - Math.floor(cruiser.y / TILE));
   if (dist > 6) {
     return { c: pCol, r: pRow };
@@ -724,7 +746,6 @@ function getCruiserTarget(cruiser) {
 }
 
 function updateCruisers() {
-  // Alternate between Patrol Scatter and Active Pursuit
   modeTimer++;
   const cyclePos = modeTimer % 1200;
   isChaseMode = cyclePos > 300;
@@ -733,14 +754,12 @@ function updateCruisers() {
   const elroyBoost = (totalLoot - lootCollected <= 20) ? 0.16 : 0;
 
   cruisers.forEach((cruiser) => {
-    // Handle Garage Release
     if (cruiser.inGarage) {
       if (cruiser.releaseDelay > 0) {
         cruiser.releaseDelay--;
         cruiser.y = 14.5 * TILE + Math.sin(cruiser.releaseDelay * 0.15) * 3;
         return;
       }
-      // Exit upward through garage gate
       const exitX = 14 * TILE;
       const exitY = 11.5 * TILE;
       cruiser.x += Math.sign(exitX - cruiser.x) * Math.min(1.4, Math.abs(exitX - cruiser.x));
@@ -756,7 +775,6 @@ function updateCruisers() {
       return;
     }
 
-    // Wrecked cruiser entering garage for repairs
     if (cruiser.wrecked && Math.hypot(cruiser.x - 14 * TILE, cruiser.y - 14.5 * TILE) < 10) {
       cruiser.wrecked = false;
       cruiser.inGarage = true;
@@ -778,7 +796,6 @@ function updateCruisers() {
     else if (nosTimer > 0) speed *= 0.62;
     else if (inTunnel) speed *= 0.55;
 
-    // Choose next direction at tile intersections
     if (Math.hypot(cruiser.x - cx, cruiser.y - cy) <= speed * 0.65) {
       const candidates = [DIRS.UP, DIRS.LEFT, DIRS.DOWN, DIRS.RIGHT].filter((d) => {
         if (isOpposite(d, cruiser.dir)) return false;
@@ -788,7 +805,6 @@ function updateCruisers() {
       if (candidates.length > 0) {
         let chosen = candidates[0];
         if (nosTimer > 0 && !cruiser.wrecked) {
-          // Flee unpredictably when player has NOS active
           chosen = candidates[Math.floor(Math.random() * candidates.length)];
         } else {
           const target = getCruiserTarget(cruiser);
@@ -809,7 +825,6 @@ function updateCruisers() {
           cruiser.dir = chosen;
         }
       } else {
-        // Dead-end fallback
         const rev = [DIRS.UP, DIRS.DOWN, DIRS.LEFT, DIRS.RIGHT].find((d) =>
           isWalkable(col + d.x, row + d.y, cruiser.wrecked)
         );
@@ -820,21 +835,17 @@ function updateCruisers() {
     cruiser.x += cruiser.dir.x * speed;
     cruiser.y += cruiser.dir.y * speed;
 
-    // Warp tunnel wrap
     if (cruiser.x < -TILE / 2) cruiser.x = COLS * TILE + TILE / 2;
     else if (cruiser.x > COLS * TILE + TILE / 2) cruiser.x = -TILE / 2;
 
-    // Collision Check with Player Muscle Car
     if (!cruiser.wrecked && Math.hypot(player.x - cruiser.x, player.y - cruiser.y) < 11) {
       if (nosTimer > 0) {
-        // Ram & wreck patrol cruiser!
         cruiser.wrecked = true;
         ramCombo++;
         const bonus = 200 * Math.pow(2, ramCombo - 1);
         addScore(bonus, cruiser.x, cruiser.y - 10);
         playTone(140, 0.28, 'sawtooth', 520, 0.14);
       } else {
-        // Busted! Lose a getaway car
         gameState = 'WRECKED';
         stateTimer = 95;
         carsLeft--;
@@ -852,7 +863,6 @@ let animTick = 0;
 function update() {
   animTick++;
 
-  // Update visual popups & tire marks in active states
   floatingPopups.forEach((p) => {
     p.y -= 0.45;
     p.timer--;
@@ -925,9 +935,12 @@ function update() {
 
 // Rendering
 function drawMap() {
-  // Asphalt base
   ctx.fillStyle = '#090c12';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const isOverpass = heat % 2 === 0;
+  const blockFill = isOverpass ? '#1b2030' : '#182234';
+  const curbStroke = isOverpass ? '#ffbe0b' : '#3a86ff';
 
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
@@ -936,12 +949,11 @@ function drawMap() {
       const y = r * TILE;
 
       if (cell === '#') {
-        ctx.fillStyle = '#182234';
+        ctx.fillStyle = blockFill;
         ctx.fillRect(x, y, TILE, TILE);
-        ctx.strokeStyle = '#3a86ff';
+        ctx.strokeStyle = curbStroke;
         ctx.lineWidth = 1.5;
 
-        // Draw crisp neon road curbs only along edges facing open road
         if (getTile(c, r - 1) !== '#') {
           ctx.beginPath(); ctx.moveTo(x, y + 1); ctx.lineTo(x + TILE, y + 1); ctx.stroke();
         }
@@ -955,15 +967,12 @@ function drawMap() {
           ctx.beginPath(); ctx.moveTo(x + TILE - 1, y); ctx.lineTo(x + TILE - 1, y + TILE); ctx.stroke();
         }
       } else if (cell === '=') {
-        // Precinct Garage Gate
         ctx.fillStyle = '#ff006e';
         ctx.fillRect(x, y + 6, TILE, 4);
       } else if (cell === '.') {
-        // Stolen Cash Stack
         ctx.fillStyle = '#2ec4b6';
         ctx.fillRect(x + 6, y + 6, 4, 4);
       } else if (cell === 'o') {
-        // Pulsing NOS Canister
         const pulse = Math.sin(animTick * 0.18) * 1.5;
         ctx.fillStyle = '#00f5d4';
         ctx.beginPath();
@@ -975,7 +984,6 @@ function drawMap() {
     }
   }
 
-  // Subtle Precinct Label inside Garage
   ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
   ctx.font = 'bold 8px Courier New';
   ctx.textAlign = 'center';
@@ -988,7 +996,6 @@ function drawContraband() {
   const x = contraband.x;
   const y = contraband.y + bob;
 
-  // Gold Briefcase / Contraband Case
   ctx.fillStyle = '#ffbe0b';
   ctx.fillRect(x - 6, y - 5, 12, 10);
   ctx.strokeStyle = '#ffffff';
@@ -1005,7 +1012,6 @@ function drawMuscleCar() {
   ctx.translate(player.x, player.y);
   ctx.rotate(player.dir.angle);
 
-  // Headlight beams
   const beamGrad = ctx.createLinearGradient(7, 0, 32, 0);
   beamGrad.addColorStop(0, 'rgba(255, 243, 176, 0.35)');
   beamGrad.addColorStop(1, 'rgba(255, 243, 176, 0)');
@@ -1018,7 +1024,6 @@ function drawMuscleCar() {
   ctx.closePath();
   ctx.fill();
 
-  // NOS Exhaust Flame
   if (nosTimer > 0) {
     const flameLen = 7 + (animTick % 4) * 2.5;
     ctx.fillStyle = '#00f5d4';
@@ -1030,21 +1035,17 @@ function drawMuscleCar() {
     ctx.fill();
   }
 
-  // Tires
   ctx.fillStyle = '#05070a';
   ctx.fillRect(-6, -6.5, 4, 13);
   ctx.fillRect(2, -6.5, 4, 13);
 
-  // 1970s Widebody Muscle Coupe (Plum/Orange Sunset with Twin Racing Stripes)
   ctx.fillStyle = nosTimer > 0 ? '#ff9f1c' : '#f77f00';
   ctx.fillRect(-8, -5.5, 16, 11);
 
-  // Twin Black Hood/Roof Stripes
   ctx.fillStyle = '#111827';
   ctx.fillRect(-7, -2.5, 14, 1.6);
   ctx.fillRect(-7, 0.9, 14, 1.6);
 
-  // Windshield & Rear Louvers
   ctx.fillStyle = '#90e0ef';
   ctx.fillRect(1, -4, 3, 8);
   ctx.fillStyle = '#1e293b';
@@ -1061,7 +1062,6 @@ function drawCruiser(cruiser) {
   const flashingEnd = vulnerable && nosTimer < 110 && Math.floor(nosTimer / 8) % 2 === 0;
 
   if (cruiser.wrecked) {
-    // Smoking stripped frame limping back to garage
     ctx.fillStyle = '#475569';
     ctx.fillRect(-7, -4.5, 14, 9);
     ctx.fillStyle = '#ef4444';
@@ -1072,20 +1072,16 @@ function drawCruiser(cruiser) {
 
   ctx.rotate(cruiser.dir.angle);
 
-  // Tires
   ctx.fillStyle = '#05070a';
   ctx.fillRect(-6, -6, 4, 12);
   ctx.fillRect(2, -6, 4, 12);
 
-  // Cruiser Chassis
   ctx.fillStyle = vulnerable ? (flashingEnd ? '#ffffff' : '#2563eb') : cruiser.bodyColor;
   ctx.fillRect(-8, -5, 16, 10);
 
-  // Door/Hood Contrast Panel
   ctx.fillStyle = vulnerable ? '#93c5fd' : cruiser.stripeColor;
   ctx.fillRect(-2, -4.5, 5, 9);
 
-  // Flashing Red/Blue Roof Lightbar
   if (!vulnerable) {
     const redOn = Math.floor(animTick / 6) % 2 === 0;
     ctx.fillStyle = redOn ? '#ff0055' : '#00bbf9';
@@ -1100,7 +1096,6 @@ function drawCruiser(cruiser) {
 function draw() {
   drawMap();
 
-  // Tire Skid Marks
   skidMarks.forEach((s) => {
     ctx.fillStyle = `rgba(30, 41, 59, ${s.alpha})`;
     ctx.fillRect(s.x - 2, s.y - 2, 4, 4);
@@ -1110,7 +1105,6 @@ function draw() {
   drawMuscleCar();
   cruisers.forEach(drawCruiser);
 
-  // Floating Score / Status Popups
   floatingPopups.forEach((p) => {
     ctx.fillStyle = p.color;
     ctx.font = 'bold 11px Courier New';
@@ -1118,12 +1112,12 @@ function draw() {
     ctx.fillText(p.text, p.x, p.y);
   });
 
-  // Ready / Stage Clear Banner
   if (gameState === 'READY') {
+    const sectorLabel = heat % 2 === 0 ? 'HIGHWAY OVERPASS' : 'DOWNTOWN GRID';
     ctx.fillStyle = '#ffbe0b';
-    ctx.font = 'bold 16px Courier New';
+    ctx.font = 'bold 15px Courier New';
     ctx.textAlign = 'center';
-    ctx.fillText(`HEAT ${heat} - GET READY!`, canvas.width / 2, 17.6 * TILE);
+    ctx.fillText(`HEAT ${heat} - ${sectorLabel}`, canvas.width / 2, 17.6 * TILE);
   } else if (gameState === 'STAGE_CLEAR') {
     ctx.fillStyle = '#00f5d4';
     ctx.font = 'bold 16px Courier New';
