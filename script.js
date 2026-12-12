@@ -86,7 +86,6 @@ function getActiveTemplate() {
   return MAPS.speedway;
 }
 
-
 function getActiveTemplate() {
   return heat % 2 === 0 ? MAPS.overpass : MAPS.downtown;
 }
@@ -1160,9 +1159,9 @@ function drawMap() {
   ctx.fillStyle = '#090c12';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  const isOverpass = heat % 2 === 0;
-  const blockFill = isOverpass ? '#1b2030' : '#182234';
-  const curbStroke = isOverpass ? '#ffbe0b' : '#3a86ff';
+  const sector = heat % 3;
+  const blockFill = sector === 0 ? '#1e1b24' : (sector === 2 ? '#1b2030' : '#182234');
+  const curbStroke = sector === 0 ? '#ef4444' : (sector === 2 ? '#ffbe0b' : '#3a86ff');
 
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
