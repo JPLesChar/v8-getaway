@@ -258,18 +258,26 @@ function playTireScreech(intensity = 1) {
 }
 
 function updateContinuousAudio() {
-  if (!synth.ready || !audioCtx || isMuted || audioCtx.state !== 'running') return;
+  if (!synth.ready || !audioCtx || isMuted) return;
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  if (audioCtx.state !== 'running') return;
+
   if (gameState !== 'PLAYING') {
     silenceContinuousLoops();
     return;
   }
 
   const now = audioCtx.currentTime;
-  const basePitch = 38 + (heat - 1) * 1.8 + (nosTimer > 0 ? 16 : 5);
-  const rumblePulse = Math.sin(animTick * 0.4) * 2.0;
-  synth.engineOsc.frequency.setTargetAtTime(Math.max(30, basePitch + rumblePulse), now, 0.04);
-  synth.engineFilter.frequency.setTargetAtTime(nosTimer > 0 ? 190 : 130, now, 0.05);
-  synth.engineGain.gain.setTargetAtTime(nosTimer > 0 ? 0.028 : 0.018, now, 0.06);
+  const isMoving = player && player.dir && (player.dir.x !== 0 || player.dir.y !== 0);
+  const idleOrCruisePitch = isMoving ? 96 : 74;
+  const basePitch = idleOrCruisePitch + (heat - 1) * 3 + (nosTimer > 0 ? 34 : 0);
+  const rumblePulse = Math.sin(animTick * 0.45) * 4.5;
+
+  synth.engineOsc.frequency.setTargetAtTime(Math.max(55, basePitch + rumblePulse), now, 0.04);
+  synth.engineFilter.frequency.setTargetAtTime(nosTimer > 0 ? 520 : (isMoving ? 360 : 250), now, 0.05);
+  synth.engineGain.gain.setTargetAtTime(nosTimer > 0 ? 0.075 : (isMoving ? 0.055 : 0.035), now, 0.06);
 
   let closestDistTiles = Infinity;
   for (let i = 0; i < gangsters.length; i++) {
