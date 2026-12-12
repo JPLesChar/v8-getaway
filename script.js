@@ -677,6 +677,14 @@ function bindTouchBtn(id, dir) {
   });
 }
 
+if (heatEl && heatEl.parentElement) {
+  heatEl.parentElement.addEventListener('click', () => {
+    if (gameState === 'PLAYING' || gameState === 'READY') {
+      startNextHeat();
+    }
+  });
+}
+
 bindTouchBtn('btn-up', DIRS.UP);
 bindTouchBtn('btn-down', DIRS.DOWN);
 bindTouchBtn('btn-left', DIRS.LEFT);
