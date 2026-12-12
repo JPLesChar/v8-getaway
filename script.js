@@ -59,8 +59,33 @@ const MAPS = {
     "#.o.#.#.#.o.#",
     "#...........#",
     "#############"
+  ],
+  speedway: [
+    "#############",
+    "# ..........#",
+    "#.#########.#",
+    "#...........#",
+    "#.##.# = #..#",
+    "  ...#   #.. ",
+    "#.##.# # #..#",
+    "#...........#",
+    "#.##.....##.#",
+    "#b.........b#",
+    "#.#.##P##.#.#",
+    "#...........#",
+    "#.#########.#",
+    "#o.........o#",
+    "#############"
   ]
 };
+
+function getActiveTemplate() {
+  const sector = heat % 3;
+  if (sector === 1) return MAPS.downtown;
+  if (sector === 2) return MAPS.overpass;
+  return MAPS.speedway;
+}
+
 
 function getActiveTemplate() {
   return heat % 2 === 0 ? MAPS.overpass : MAPS.downtown;
