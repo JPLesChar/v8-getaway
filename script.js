@@ -1506,16 +1506,14 @@ function draw() {
   });
 
   if (gameState === 'READY') {
-    const sectorLabel = heat % 2 === 0 ? 'HIGHWAY OVERPASS' : 'DOWNTOWN GRID';
+    const sector = heat % 3;
+    const sectorLabel = sector === 0
+      ? 'STOCK CAR SPEEDWAY'
+      : (sector === 2 ? 'HIGHWAY OVERPASS' : 'DOWNTOWN GRID');
     ctx.fillStyle = '#ffbe0b';
     ctx.font = 'bold 18px Courier New';
     ctx.textAlign = 'center';
     ctx.fillText(`HEAT ${heat} - ${sectorLabel}`, canvas.width / 2, 7.5 * TILE);
-  } else if (gameState === 'STAGE_CLEAR') {
-    ctx.fillStyle = '#00f5d4';
-    ctx.font = 'bold 19px Courier New';
-    ctx.textAlign = 'center';
-    ctx.fillText('ALL LOOT SECURED!', canvas.width / 2, 7.5 * TILE);
   }
 }
 
