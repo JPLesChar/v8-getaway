@@ -86,10 +86,6 @@ function getActiveTemplate() {
   return MAPS.speedway;
 }
 
-function getActiveTemplate() {
-  return heat % 2 === 0 ? MAPS.overpass : MAPS.downtown;
-}
-
 // Web Audio Retro Synthesizer
 let audioCtx = null;
 let isMuted = localStorage.getItem('muscle_heist_muted') === 'true';
@@ -129,10 +125,11 @@ function setupContinuousLoops(ctx) {
   const engineGain = ctx.createGain();
 
   engineOsc.type = 'sawtooth';
-  engineOsc.frequency.value = 40;
+  engineOsc.frequency.value = 78;
 
   engineFilter.type = 'lowpass';
-  engineFilter.frequency.value = 135;
+  engineFilter.frequency.value = 340;
+  engineFilter.Q.value = 2.2;
 
   engineGain.gain.value = 0.0001;
 
