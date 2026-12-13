@@ -128,16 +128,15 @@ function setupContinuousLoops(ctx) {
   const engineFilter = ctx.createBiquadFilter();
   const engineGain = ctx.createGain();
 
-  engineOsc.type = 'sawtooth';
-  engineOsc.frequency.value = 38;
+  engineOsc.type = 'triangle';
+  engineOsc.frequency.value = 34;
 
   subOsc.type = 'triangle';
-  subOsc.frequency.value = 38;
+  subOsc.frequency.value = 34;
 
-  // Dry, tight low-pass (low Q = zero synthetic resonance)
   engineFilter.type = 'lowpass';
-  engineFilter.frequency.value = 165;
-  engineFilter.Q.value = 0.7;
+  engineFilter.frequency.value = 110;
+  engineFilter.Q.value = 0.5;
 
   engineGain.gain.value = 0.0001;
 
@@ -162,12 +161,58 @@ function setupContinuousLoops(ctx) {
 
   noiseBuffer = createNoiseBuffer(ctx);
 
+  // Dry carburetor / intake air aspiration loop
+  const intakeSrc = ctx.createBufferSource();
+  intakeSrc.buffer = noiseBuffer;
+  intakeSrc.loop = true;
+
+  const intakeFilter = ctx.createBiquadFilter();
+  intakeFilter.type = 'bandpass';
+  intakeFilter.frequency.value = 1850;
+  intakeFilter.Q.value = 8.5;
+
+  const intakeGain = ctx.createGain();
+  intakeGain.gain.value = 0.0001;
+
+  intakeSrc.connect(intakeFilter);
+  intakeFilter.connect(intakeGain);
+  intakeGain.connect(ctx.destination);
+  intakeSrc.start();
+
   synth.engineOsc = engineOsc;
   synth.subOsc = subOsc;
   synth.engineFilter = engineFilter;
   synth.engineGain = engineGain;
   synth.sirenOsc = sirenOsc;
   synth.sirenGain = sirenGain;
+  synth.intakeFilter = intakeFilter;
+  synth.intakeGain = intakeGain;
+
+  // Dual exhaust pipe rasp (dry low-mid noise)
+  const exhaustSrc = ctx.createBufferSource();
+  exhaustSrc.buffer = noiseBuffer;
+  exhaustSrc.loop = true;
+
+  const exhaustFilter = ctx.createBiquadFilter();
+  exhaustFilter.type = 'bandpass';
+  exhaustFilter.frequency.value = 340;
+  exhaustFilter.Q.value = 2.8;
+
+  const exhaustGain = ctx.createGain();
+  exhaustGain.gain.value = 0.0001;
+
+  exhaustSrc.connect(exhaustFilter);
+  exhaustFilter.connect(exhaustGain);
+  exhaustGain.connect(ctx.destination);
+  exhaustSrc.start();
+
+  synth.exhaustFilter = exhaustFilter;
+  synth.exhaustGain = exhaustGain;
+  synth.wasBoosting = false;
+  synth.exhaustFilter = exhaustFilter;
+  synth.exhaustGain = exhaustGain;
+  synth.wasBoosting = false;
+  synth.rpmLoad = 0;
   synth.ready = true;
 }
 
@@ -176,6 +221,12 @@ function silenceContinuousLoops() {
   const now = audioCtx.currentTime;
   synth.engineGain.gain.setTargetAtTime(0.0001, now, 0.05);
   synth.sirenGain.gain.setTargetAtTime(0.0001, now, 0.05);
+  if (synth.intakeGain) {
+    synth.intakeGain.gain.setTargetAtTime(0.0001, now, 0.05);
+    if (synth.exhaustGain) {
+      synth.exhaustGain.gain.setTargetAtTime(0.0001, now, 0.05);
+    }
+  }
 }
 
 function initAudio() {
@@ -256,7 +307,7 @@ function playTireScreech(intensity = 1) {
   filter.Q.value = 6.5;
 
   const gain = audioCtx.createGain();
-  const peak = Math.min(0.05, 0.025 * intensity);
+  const peak = Math.min(0.045, 0.016 * intensity);
   gain.gain.setValueAtTime(0.001, now);
   gain.gain.linearRampToValueAtTime(peak, now + 0.015);
   gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.12);
@@ -268,7 +319,28 @@ function playTireScreech(intensity = 1) {
   src.start(now);
   src.stop(now + 0.13);
 }
+function playExhaustPop() {
+  if (isMuted || !audioCtx || !noiseBuffer) return;
+  const now = audioCtx.currentTime;
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer;
 
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(380, now);
+  filter.frequency.exponentialRampToValueAtTime(100, now + 0.09);
+
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.11, now);
+  gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.095);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  src.start(now);
+  src.stop(now + 0.1);
+}
 function updateContinuousAudio() {
   if (!synth.ready || !audioCtx || isMuted) return;
   if (audioCtx.state === 'suspended') {
@@ -284,27 +356,61 @@ function updateContinuousAudio() {
   const now = audioCtx.currentTime;
   const isMoving = player && player.dir && (player.dir.x !== 0 || player.dir.y !== 0);
 
-  // Heavy big-block pitch: ~36 Hz lopey idle -> ~52 Hz cruise -> ~74 Hz NOS
-  const basePitch = nosTimer > 0 ? 74 : (isMoving ? 52 : 36);
+  // Smooth RPM load interpolation (0 = idle, 1 = cruise, 1.45 = NOS)
+  const targetLoad = nosTimer > 0 ? 1.45 : (isMoving ? 1.0 : 0.0);
+  const spoolRate = targetLoad > synth.rpmLoad ? 0.065 : 0.045;
+  synth.rpmLoad = synth.rpmLoad + (targetLoad - synth.rpmLoad) * spoolRate;
+  const load = synth.rpmLoad;
 
-  // Asymmetric big-block camshaft lope ("chug-chug-pause")
-  const camPhase = animTick * 0.28;
-  const camLope = (Math.sin(camPhase) + 0.5 * Math.sin(camPhase * 2)) * (isMoving ? 2.2 : 3.4);
-  const targetFreq = Math.max(28, basePitch + camLope);
+  // Smooth big-block pitch sweep: 32 Hz idle -> 46 Hz cruise -> ~52 Hz NOS
+  const basePitch = 32 + load * 14;
 
-  synth.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.035);
+  // Slow, gentle big-block camshaft wobble (fades smoothly as RPM climbs)
+  const camPhase = animTick * 0.14;
+  const lopeScale = Math.max(0.45, 1.0 - load * 0.45);
+  const camLope = (Math.sin(camPhase) + 0.5 * Math.sin(camPhase * 2)) * (2.1 * lopeScale);
+  const targetFreq = Math.max(26, basePitch + camLope);
+
+  synth.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.03);
   if (synth.subOsc) {
-    synth.subOsc.frequency.setTargetAtTime(targetFreq, now, 0.035);
+    synth.subOsc.frequency.setTargetAtTime(targetFreq, now, 0.03);
   }
 
-  // Keep cutoff dry and low; open slightly only when on throttle/NOS
-  const targetCutoff = nosTimer > 0 ? 270 : (isMoving ? 195 : 155);
-  synth.engineFilter.frequency.setTargetAtTime(targetCutoff, now, 0.04);
+  // Sweep low-pass filter open with RPM: 105 Hz idle -> 135 Hz cruise -> ~150 Hz NOS
+  const targetCutoff = 105 + load * 30;
+  synth.engineFilter.frequency.setTargetAtTime(targetCutoff, now, 0.035);
 
-  // Compensate gain for deep sub-bass frequencies
-  const lopePump = isMoving ? 0 : Math.max(0, Math.sin(camPhase)) * 0.025;
-  const targetGain = (nosTimer > 0 ? 0.14 : (isMoving ? 0.11 : 0.095)) + lopePump;
-  synth.engineGain.gain.setTargetAtTime(targetGain, now, 0.04);
+  // Gentle sub-bass pulse synced to the slow wobble, fading out as RPM builds
+  const idleFactor = Math.max(0, 1 - load * 1.4);
+  const lopePump = idleFactor * Math.max(0, Math.sin(camPhase)) * 0.018;
+  const targetGain = 0.12 + Math.min(0.05, load * 0.025) + lopePump;
+  synth.engineGain.gain.setTargetAtTime(targetGain, now, 0.035);
+
+  // Sweep air intake & turbo whistle from a light idle hiss up to a high-speed whistle
+  if (synth.intakeFilter && synth.intakeGain) {
+    const clampedLoad = Math.min(1.45, Math.max(0, load));
+    const intakeFreq = 1550 + clampedLoad * 2000;
+    const intakeVol = 0.0035 + Math.pow(clampedLoad, 1.5) * 0.011;
+    synth.intakeFilter.frequency.setTargetAtTime(intakeFreq, now, 0.04);
+    synth.intakeGain.gain.setTargetAtTime(intakeVol, now, 0.04);
+  }
+
+  // Sweep dual exhaust pipe rasp with RPM + NOS lift-off backfire pop
+  if (synth.exhaustFilter && synth.exhaustGain) {
+    const exhaustFreq = 260 + load * 150;
+    const idleChug = idleFactor * Math.max(0, Math.sin(camPhase)) * 0.035;
+    const exhaustVol = 0.055 + Math.min(0.11, load * 0.055) + idleChug;
+
+    synth.exhaustFilter.frequency.setTargetAtTime(exhaustFreq, now, 0.035);
+    synth.exhaustGain.gain.setTargetAtTime(exhaustVol, now, 0.035);
+  }
+
+  // Trigger dry double-pop when NOS boost ends
+  if (synth.wasBoosting && nosTimer <= 0) {
+    playExhaustPop();
+    setTimeout(playExhaustPop, 95);
+  }
+  synth.wasBoosting = nosTimer > 0;
 
   let closestDistTiles = Infinity;
   for (let i = 0; i < gangsters.length; i++) {
