@@ -120,23 +120,34 @@ function createNoiseBuffer(ctx) {
 }
 
 function setupContinuousLoops(ctx) {
+  // Primary big-block cylinder pulse (dry sawtooth)
   const engineOsc = ctx.createOscillator();
+  // Extra sub-bass body (deep triangle)
+  const subOsc = ctx.createOscillator();
+
   const engineFilter = ctx.createBiquadFilter();
   const engineGain = ctx.createGain();
 
   engineOsc.type = 'sawtooth';
-  engineOsc.frequency.value = 78;
+  engineOsc.frequency.value = 38;
 
+  subOsc.type = 'triangle';
+  subOsc.frequency.value = 38;
+
+  // Dry, tight low-pass (low Q = zero synthetic resonance)
   engineFilter.type = 'lowpass';
-  engineFilter.frequency.value = 340;
-  engineFilter.Q.value = 2.2;
+  engineFilter.frequency.value = 165;
+  engineFilter.Q.value = 0.7;
 
   engineGain.gain.value = 0.0001;
 
   engineOsc.connect(engineFilter);
+  subOsc.connect(engineFilter);
   engineFilter.connect(engineGain);
   engineGain.connect(ctx.destination);
+
   engineOsc.start();
+  subOsc.start();
 
   const sirenOsc = ctx.createOscillator();
   const sirenGain = ctx.createGain();
@@ -152,6 +163,7 @@ function setupContinuousLoops(ctx) {
   noiseBuffer = createNoiseBuffer(ctx);
 
   synth.engineOsc = engineOsc;
+  synth.subOsc = subOsc;
   synth.engineFilter = engineFilter;
   synth.engineGain = engineGain;
   synth.sirenOsc = sirenOsc;
@@ -164,97 +176,6 @@ function silenceContinuousLoops() {
   const now = audioCtx.currentTime;
   synth.engineGain.gain.setTargetAtTime(0.0001, now, 0.05);
   synth.sirenGain.gain.setTargetAtTime(0.0001, now, 0.05);
-}
-
-function initAudio() {
-  if (!audioCtx) {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-    audioCtx = new AudioContextClass();
-  }
-  if (!synth.ready && audioCtx) {
-    setupContinuousLoops(audioCtx);
-  }
-  if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume();
-  }
-}
-
-function toggleMute() {
-  isMuted = !isMuted;
-  localStorage.setItem('muscle_heist_muted', isMuted);
-  updateMuteUI();
-  if (isMuted) {
-    silenceContinuousLoops();
-  } else {
-    initAudio();
-    playTone(520, 0.08, 'square', 780);
-  }
-}
-
-if (btnMute) {
-  btnMute.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleMute();
-  });
-}
-
-function playTone(freq, duration, type = 'square', slideTo = null, volume = 0.09) {
-  if (isMuted || !audioCtx) return;
-  const now = audioCtx.currentTime;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, now);
-  if (slideTo) {
-    osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
-  }
-  gain.gain.setValueAtTime(volume, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.start(now);
-  osc.stop(now + duration);
-}
-
-function playRefuelSound() {
-  if (isMuted || !audioCtx) return;
-  playTone(392, 0.08, 'square', 523, 0.1);
-  setTimeout(() => {
-    if (!isMuted && audioCtx) {
-      playTone(523, 0.14, 'square', 784, 0.11);
-    }
-  }, 85);
-}
-
-function playTireScreech(intensity = 1) {
-  if (isMuted || !audioCtx || !noiseBuffer) return;
-  const nowMs = performance.now();
-  if (nowMs - synth.lastScreechTime < 140) return;
-  synth.lastScreechTime = nowMs;
-
-  const now = audioCtx.currentTime;
-  const src = audioCtx.createBufferSource();
-  src.buffer = noiseBuffer;
-
-  const filter = audioCtx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(1550, now);
-  filter.frequency.exponentialRampToValueAtTime(1180, now + 0.11);
-  filter.Q.value = 6.5;
-
-  const gain = audioCtx.createGain();
-  const peak = Math.min(0.05, 0.025 * intensity);
-  gain.gain.setValueAtTime(0.001, now);
-  gain.gain.linearRampToValueAtTime(peak, now + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.12);
-
-  src.connect(filter);
-  filter.connect(gain);
-  gain.connect(audioCtx.destination);
-
-  src.start(now);
-  src.stop(now + 0.13);
 }
 
 function updateContinuousAudio() {
@@ -271,13 +192,28 @@ function updateContinuousAudio() {
 
   const now = audioCtx.currentTime;
   const isMoving = player && player.dir && (player.dir.x !== 0 || player.dir.y !== 0);
-  const idleOrCruisePitch = isMoving ? 96 : 74;
-  const basePitch = idleOrCruisePitch + (heat - 1) * 3 + (nosTimer > 0 ? 34 : 0);
-  const rumblePulse = Math.sin(animTick * 0.45) * 4.5;
 
-  synth.engineOsc.frequency.setTargetAtTime(Math.max(55, basePitch + rumblePulse), now, 0.04);
-  synth.engineFilter.frequency.setTargetAtTime(nosTimer > 0 ? 520 : (isMoving ? 360 : 250), now, 0.05);
-  synth.engineGain.gain.setTargetAtTime(nosTimer > 0 ? 0.075 : (isMoving ? 0.055 : 0.035), now, 0.06);
+  // Heavy big-block pitch: ~36 Hz lopey idle -> ~52 Hz cruise -> ~74 Hz NOS
+  const basePitch = nosTimer > 0 ? 74 : (isMoving ? 52 : 36);
+
+  // Asymmetric big-block camshaft lope ("chug-chug-pause")
+  const camPhase = animTick * 0.28;
+  const camLope = (Math.sin(camPhase) + 0.5 * Math.sin(camPhase * 2)) * (isMoving ? 2.2 : 3.4);
+  const targetFreq = Math.max(28, basePitch + camLope);
+
+  synth.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.035);
+  if (synth.subOsc) {
+    synth.subOsc.frequency.setTargetAtTime(targetFreq, now, 0.035);
+  }
+
+  // Keep cutoff dry and low; open slightly only when on throttle/NOS
+  const targetCutoff = nosTimer > 0 ? 270 : (isMoving ? 195 : 155);
+  synth.engineFilter.frequency.setTargetAtTime(targetCutoff, now, 0.04);
+
+  // Compensate gain for deep sub-bass frequencies
+  const lopePump = isMoving ? 0 : Math.max(0, Math.sin(camPhase)) * 0.025;
+  const targetGain = (nosTimer > 0 ? 0.14 : (isMoving ? 0.11 : 0.095)) + lopePump;
+  synth.engineGain.gain.setTargetAtTime(targetGain, now, 0.04);
 
   let closestDistTiles = Infinity;
   for (let i = 0; i < gangsters.length; i++) {
