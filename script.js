@@ -178,6 +178,97 @@ function silenceContinuousLoops() {
   synth.sirenGain.gain.setTargetAtTime(0.0001, now, 0.05);
 }
 
+function initAudio() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    audioCtx = new AudioContextClass();
+  }
+  if (!synth.ready && audioCtx) {
+    setupContinuousLoops(audioCtx);
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function toggleMute() {
+  isMuted = !isMuted;
+  localStorage.setItem('muscle_heist_muted', isMuted);
+  updateMuteUI();
+  if (isMuted) {
+    silenceContinuousLoops();
+  } else {
+    initAudio();
+    playTone(520, 0.08, 'square', 780);
+  }
+}
+
+if (btnMute) {
+  btnMute.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleMute();
+  });
+}
+
+function playTone(freq, duration, type = 'square', slideTo = null, volume = 0.09) {
+  if (isMuted || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (slideTo) {
+    osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+  }
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playRefuelSound() {
+  if (isMuted || !audioCtx) return;
+  playTone(392, 0.08, 'square', 523, 0.1);
+  setTimeout(() => {
+    if (!isMuted && audioCtx) {
+      playTone(523, 0.14, 'square', 784, 0.11);
+    }
+  }, 85);
+}
+
+function playTireScreech(intensity = 1) {
+  if (isMuted || !audioCtx || !noiseBuffer) return;
+  const nowMs = performance.now();
+  if (nowMs - synth.lastScreechTime < 140) return;
+  synth.lastScreechTime = nowMs;
+
+  const now = audioCtx.currentTime;
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer;
+
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(1550, now);
+  filter.frequency.exponentialRampToValueAtTime(1180, now + 0.11);
+  filter.Q.value = 6.5;
+
+  const gain = audioCtx.createGain();
+  const peak = Math.min(0.05, 0.025 * intensity);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(peak, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.12);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  src.start(now);
+  src.stop(now + 0.13);
+}
+
 function updateContinuousAudio() {
   if (!synth.ready || !audioCtx || isMuted) return;
   if (audioCtx.state === 'suspended') {
