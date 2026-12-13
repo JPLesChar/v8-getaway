@@ -352,26 +352,26 @@ function updateContinuousAudio() {
   const now = audioCtx.currentTime;
   const isMoving = player && player.dir && (player.dir.x !== 0 || player.dir.y !== 0);
 
-  // Heavy big-block pitch: ~36 Hz lopey idle -> ~52 Hz cruise -> ~74 Hz NOS
-  const basePitch = nosTimer > 0 ? 74 : (isMoving ? 52 : 36);
+  // Dark, heavy big-block pitch: ~32 Hz lopey idle -> ~46 Hz cruise -> ~66 Hz NOS
+  const basePitch = nosTimer > 0 ? 66 : (isMoving ? 46 : 32);
 
   // Asymmetric big-block camshaft lope ("chug-chug-pause")
   const camPhase = animTick * 0.28;
   const camLope = (Math.sin(camPhase) + 0.5 * Math.sin(camPhase * 2)) * (isMoving ? 2.2 : 3.4);
-  const targetFreq = Math.max(28, basePitch + camLope);
+  const targetFreq = Math.max(26, basePitch + camLope);
 
   synth.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.035);
   if (synth.subOsc) {
     synth.subOsc.frequency.setTargetAtTime(targetFreq, now, 0.035);
   }
 
-  // Keep cutoff dry and low; open slightly only when on throttle/NOS
-  const targetCutoff = nosTimer > 0 ? 220 : (isMoving ? 160 : 125);
-  synth.engineFilter.frequency.setTargetAtTime(targetCutoff, now, 0.04)
+  // Tight low-pass cutoff for dark sub-bass thump
+  const targetCutoff = nosTimer > 0 ? 185 : (isMoving ? 135 : 105);
+  synth.engineFilter.frequency.setTargetAtTime(targetCutoff, now, 0.04);
 
   // Compensate gain for deep sub-bass frequencies
-  const lopePump = isMoving ? 0 : Math.max(0, Math.sin(camPhase)) * 0.025;
-  const targetGain = (nosTimer > 0 ? 0.14 : (isMoving ? 0.11 : 0.095)) + lopePump;
+  const lopePump = isMoving ? 0 : Math.max(0, Math.sin(camPhase)) * 0.03;
+  const targetGain = (nosTimer > 0 ? 0.17 : (isMoving ? 0.14 : 0.12)) + lopePump;
   synth.engineGain.gain.setTargetAtTime(targetGain, now, 0.04);
 
   // Modulate dry air intake aspiration
@@ -381,6 +381,23 @@ function updateContinuousAudio() {
     synth.intakeFilter.frequency.setTargetAtTime(intakeFreq, now, 0.05);
     synth.intakeGain.gain.setTargetAtTime(intakeVol, now, 0.05);
   }
+
+  // Dual exhaust pipe rasp + NOS lift-off backfire pop
+  if (synth.exhaustFilter && synth.exhaustGain) {
+    const exhaustFreq = nosTimer > 0 ? 360 : (isMoving ? 270 : 210);
+    const idleChug = isMoving ? 0 : Math.max(0, Math.sin(camPhase)) * 0.015;
+    const exhaustVol = (nosTimer > 0 ? 0.065 : (isMoving ? 0.038 : 0.018)) + idleChug;
+
+    synth.exhaustFilter.frequency.setTargetAtTime(exhaustFreq, now, 0.04);
+    synth.exhaustGain.gain.setTargetAtTime(exhaustVol, now, 0.04);
+  }
+
+  // Trigger dry double-pop when NOS boost ends
+  if (synth.wasBoosting && nosTimer <= 0) {
+    playExhaustPop();
+    setTimeout(playExhaustPop, 95);
+  }
+  synth.wasBoosting = nosTimer > 0;
 
   let closestDistTiles = Infinity;
   for (let i = 0; i < gangsters.length; i++) {
