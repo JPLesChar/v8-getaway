@@ -120,23 +120,34 @@ function createNoiseBuffer(ctx) {
 }
 
 function setupContinuousLoops(ctx) {
+  // Primary big-block cylinder pulse (dry sawtooth)
   const engineOsc = ctx.createOscillator();
+  // Extra sub-bass body (deep triangle)
+  const subOsc = ctx.createOscillator();
+
   const engineFilter = ctx.createBiquadFilter();
   const engineGain = ctx.createGain();
 
   engineOsc.type = 'sawtooth';
-  engineOsc.frequency.value = 78;
+  engineOsc.frequency.value = 38;
 
+  subOsc.type = 'triangle';
+  subOsc.frequency.value = 38;
+
+  // Dry, tight low-pass (low Q = zero synthetic resonance)
   engineFilter.type = 'lowpass';
-  engineFilter.frequency.value = 340;
-  engineFilter.Q.value = 2.2;
+  engineFilter.frequency.value = 165;
+  engineFilter.Q.value = 0.7;
 
   engineGain.gain.value = 0.0001;
 
   engineOsc.connect(engineFilter);
+  subOsc.connect(engineFilter);
   engineFilter.connect(engineGain);
   engineGain.connect(ctx.destination);
+
   engineOsc.start();
+  subOsc.start();
 
   const sirenOsc = ctx.createOscillator();
   const sirenGain = ctx.createGain();
@@ -152,11 +163,81 @@ function setupContinuousLoops(ctx) {
   noiseBuffer = createNoiseBuffer(ctx);
 
   synth.engineOsc = engineOsc;
+  synth.subOsc = subOsc;
   synth.engineFilter = engineFilter;
   synth.engineGain = engineGain;
   synth.sirenOsc = sirenOsc;
   synth.sirenGain = sirenGain;
   synth.ready = true;
+}
+
+function silenceContinuousLoops() {
+  if (!synth.ready || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  synth.engineGain.gain.setTargetAtTime(0.0001, now, 0.05);
+  synth.sirenGain.gain.setTargetAtTime(0.0001, now, 0.05);
+}
+
+function updateContinuousAudio() {
+  if (!synth.ready || !audioCtx || isMuted) return;
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  if (audioCtx.state !== 'running') return;
+
+  if (gameState !== 'PLAYING') {
+    silenceContinuousLoops();
+    return;
+  }
+
+  const now = audioCtx.currentTime;
+  const isMoving = player && player.dir && (player.dir.x !== 0 || player.dir.y !== 0);
+
+  // Heavy big-block pitch: ~36 Hz lopey idle -> ~52 Hz cruise -> ~74 Hz NOS
+  const basePitch = nosTimer > 0 ? 74 : (isMoving ? 52 : 36);
+
+  // Asymmetric big-block camshaft lope ("chug-chug-pause")
+  const camPhase = animTick * 0.28;
+  const camLope = (Math.sin(camPhase) + 0.5 * Math.sin(camPhase * 2)) * (isMoving ? 2.2 : 3.4);
+  const targetFreq = Math.max(28, basePitch + camLope);
+
+  synth.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.035);
+  if (synth.subOsc) {
+    synth.subOsc.frequency.setTargetAtTime(targetFreq, now, 0.035);
+  }
+
+  // Keep cutoff dry and low; open slightly only when on throttle/NOS
+  const targetCutoff = nosTimer > 0 ? 270 : (isMoving ? 195 : 155);
+  synth.engineFilter.frequency.setTargetAtTime(targetCutoff, now, 0.04);
+
+  // Compensate gain for deep sub-bass frequencies
+  const lopePump = isMoving ? 0 : Math.max(0, Math.sin(camPhase)) * 0.025;
+  const targetGain = (nosTimer > 0 ? 0.14 : (isMoving ? 0.11 : 0.095)) + lopePump;
+  synth.engineGain.gain.setTargetAtTime(targetGain, now, 0.04);
+
+  let closestDistTiles = Infinity;
+  for (let i = 0; i < gangsters.length; i++) {
+    const g = gangsters[i];
+    if (g.inHideout || g.wrecked) continue;
+    const dist = Math.hypot(player.x - g.x, player.y - g.y) / TILE;
+    if (dist < closestDistTiles) {
+      closestDistTiles = dist;
+    }
+  }
+
+  const maxSirenRange = 5.5;
+  if (closestDistTiles < maxSirenRange) {
+    const proximity = Math.max(0, Math.min(1, 1 - (closestDistTiles - 1.2) / (maxSirenRange - 1.2)));
+    const wailRate = nosTimer > 0 ? 0.07 : 0.1;
+    synth.sirenPhase += wailRate;
+    const wailFreq = 610 + Math.sin(synth.sirenPhase) * 165;
+    const targetSirenGain = proximity * (nosTimer > 0 ? 0.015 : 0.03);
+
+    synth.sirenOsc.frequency.setTargetAtTime(wailFreq, now, 0.03);
+    synth.sirenGain.gain.setTargetAtTime(Math.max(0.0001, targetSirenGain), now, 0.05);
+  } else {
+    synth.sirenGain.gain.setTargetAtTime(0.0001, now, 0.08);
+  }
 }
 
 function silenceContinuousLoops() {
