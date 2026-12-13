@@ -375,9 +375,10 @@ function updateContinuousAudio() {
   synth.engineGain.gain.setTargetAtTime(targetGain, now, 0.04);
 
   // Modulate dry air intake aspiration
+  // Modulate dry air intake + high-speed turbo whistle
   if (synth.intakeFilter && synth.intakeGain) {
-    const intakeFreq = nosTimer > 0 ? 2550 : (isMoving ? 1950 : 1650);
-    const intakeVol = nosTimer > 0 ? 0.016 : (isMoving ? 0.006 : 0.0012);
+    const intakeFreq = nosTimer > 0 ? 4200 : (isMoving ? 2850 : 1400);
+    const intakeVol = nosTimer > 0 ? 0.022 : (isMoving ? 0.009 : 0.0004);
     synth.intakeFilter.frequency.setTargetAtTime(intakeFreq, now, 0.05);
     synth.intakeGain.gain.setTargetAtTime(intakeVol, now, 0.05);
   }
