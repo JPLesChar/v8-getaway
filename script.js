@@ -209,6 +209,10 @@ function setupContinuousLoops(ctx) {
   synth.exhaustFilter = exhaustFilter;
   synth.exhaustGain = exhaustGain;
   synth.wasBoosting = false;
+  synth.exhaustFilter = exhaustFilter;
+  synth.exhaustGain = exhaustGain;
+  synth.wasBoosting = false;
+  synth.rpmLoad = 0;
   synth.ready = true;
 }
 
@@ -352,45 +356,52 @@ function updateContinuousAudio() {
   const now = audioCtx.currentTime;
   const isMoving = player && player.dir && (player.dir.x !== 0 || player.dir.y !== 0);
 
-  // Dark, heavy big-block pitch: ~32 Hz lopey idle -> ~46 Hz cruise -> ~66 Hz NOS
-  const basePitch = nosTimer > 0 ? 66 : (isMoving ? 46 : 32);
+  // Smooth RPM load interpolation (0 = idle, 1 = cruise, 1.45 = NOS)
+  const targetLoad = nosTimer > 0 ? 1.45 : (isMoving ? 1.0 : 0.0);
+  const spoolRate = targetLoad > synth.rpmLoad ? 0.065 : 0.045;
+  synth.rpmLoad = synth.rpmLoad + (targetLoad - synth.rpmLoad) * spoolRate;
+  const load = synth.rpmLoad;
 
-  // Subtle big-block camshaft lope
-  const camPhase = animTick * 0.28;
-  const camLope = (Math.sin(camPhase) + 0.5 * Math.sin(camPhase * 2)) * (isMoving ? 0.6 : 1.2);
+  // Smooth big-block pitch sweep: 32 Hz idle -> 46 Hz cruise -> ~52 Hz NOS
+  const basePitch = 32 + load * 14;
+
+  // Slow, gentle big-block camshaft wobble (fades smoothly as RPM climbs)
+  const camPhase = animTick * 0.14;
+  const lopeScale = Math.max(0.45, 1.0 - load * 0.45);
+  const camLope = (Math.sin(camPhase) + 0.5 * Math.sin(camPhase * 2)) * (2.1 * lopeScale);
   const targetFreq = Math.max(26, basePitch + camLope);
 
-
-  synth.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.035);
+  synth.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.03);
   if (synth.subOsc) {
-    synth.subOsc.frequency.setTargetAtTime(targetFreq, now, 0.035);
+    synth.subOsc.frequency.setTargetAtTime(targetFreq, now, 0.03);
   }
 
-  // Tight low-pass cutoff for dark sub-bass thump
-  const targetCutoff = nosTimer > 0 ? 185 : (isMoving ? 135 : 105);
-  synth.engineFilter.frequency.setTargetAtTime(targetCutoff, now, 0.04);
+  // Sweep low-pass filter open with RPM: 105 Hz idle -> 135 Hz cruise -> ~150 Hz NOS
+  const targetCutoff = 105 + load * 30;
+  synth.engineFilter.frequency.setTargetAtTime(targetCutoff, now, 0.035);
 
-  // Steady sub-bass gain with minimal idle pulse
-  const lopePump = isMoving ? 0 : Math.max(0, Math.sin(camPhase)) * 0.01;
-  const targetGain = (nosTimer > 0 ? 0.17 : (isMoving ? 0.14 : 0.12)) + lopePump;
-  synth.engineGain.gain.setTargetAtTime(targetGain, now, 0.04);
+  // Gentle sub-bass pulse synced to the slow wobble, fading out as RPM builds
+  const idleFactor = Math.max(0, 1 - load * 1.4);
+  const lopePump = idleFactor * Math.max(0, Math.sin(camPhase)) * 0.018;
+  const targetGain = 0.12 + Math.min(0.05, load * 0.025) + lopePump;
+  synth.engineGain.gain.setTargetAtTime(targetGain, now, 0.035);
 
-  // Modulate dry air intake + subtle high-speed turbo whistle
+  // Sweep air intake & turbo whistle continuously with RPM
   if (synth.intakeFilter && synth.intakeGain) {
-    const intakeFreq = nosTimer > 0 ? 4200 : (isMoving ? 2850 : 1400);
-    const intakeVol = nosTimer > 0 ? 0.008 : (isMoving ? 0.003 : 0.0001);
-    synth.intakeFilter.frequency.setTargetAtTime(intakeFreq, now, 0.05);
-    synth.intakeGain.gain.setTargetAtTime(intakeVol, now, 0.05);
+    const intakeFreq = 1400 + load * 1900;
+    const intakeVol = 0.0001 + Math.pow(Math.min(1.45, load), 1.4) * 0.0045;
+    synth.intakeFilter.frequency.setTargetAtTime(intakeFreq, now, 0.04);
+    synth.intakeGain.gain.setTargetAtTime(intakeVol, now, 0.04);
   }
 
-  // Dual exhaust pipe rasp + NOS lift-off backfire pop
+  // Sweep dual exhaust pipe rasp with RPM + NOS lift-off backfire pop
   if (synth.exhaustFilter && synth.exhaustGain) {
-    const exhaustFreq = nosTimer > 0 ? 360 : (isMoving ? 270 : 210);
-    const idleChug = isMoving ? 0 : Math.max(0, Math.sin(camPhase)) * 0.015;
-    const exhaustVol = (nosTimer > 0 ? 0.065 : (isMoving ? 0.038 : 0.018)) + idleChug;
+    const exhaustFreq = 210 + load * 95;
+    const idleChug = idleFactor * Math.max(0, Math.sin(camPhase)) * 0.015;
+    const exhaustVol = 0.018 + Math.min(0.047, load * 0.025) + idleChug;
 
-    synth.exhaustFilter.frequency.setTargetAtTime(exhaustFreq, now, 0.04);
-    synth.exhaustGain.gain.setTargetAtTime(exhaustVol, now, 0.04);
+    synth.exhaustFilter.frequency.setTargetAtTime(exhaustFreq, now, 0.035);
+    synth.exhaustGain.gain.setTargetAtTime(exhaustVol, now, 0.035);
   }
 
   // Trigger dry double-pop when NOS boost ends
