@@ -188,6 +188,28 @@ function setupContinuousLoops(ctx) {
   synth.sirenGain = sirenGain;
   synth.intakeFilter = intakeFilter;
   synth.intakeGain = intakeGain;
+
+  // Dual exhaust pipe rasp (dry low-mid noise)
+  const exhaustSrc = ctx.createBufferSource();
+  exhaustSrc.buffer = noiseBuffer;
+  exhaustSrc.loop = true;
+
+  const exhaustFilter = ctx.createBiquadFilter();
+  exhaustFilter.type = 'bandpass';
+  exhaustFilter.frequency.value = 340;
+  exhaustFilter.Q.value = 2.8;
+
+  const exhaustGain = ctx.createGain();
+  exhaustGain.gain.value = 0.0001;
+
+  exhaustSrc.connect(exhaustFilter);
+  exhaustFilter.connect(exhaustGain);
+  exhaustGain.connect(ctx.destination);
+  exhaustSrc.start();
+
+  synth.exhaustFilter = exhaustFilter;
+  synth.exhaustGain = exhaustGain;
+  synth.wasBoosting = false;
   synth.ready = true;
 }
 
@@ -198,6 +220,9 @@ function silenceContinuousLoops() {
   synth.sirenGain.gain.setTargetAtTime(0.0001, now, 0.05);
   if (synth.intakeGain) {
     synth.intakeGain.gain.setTargetAtTime(0.0001, now, 0.05);
+    if (synth.exhaustGain) {
+      synth.exhaustGain.gain.setTargetAtTime(0.0001, now, 0.05);
+    }
   }
 }
 
