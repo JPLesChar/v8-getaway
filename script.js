@@ -303,7 +303,7 @@ function playTireScreech(intensity = 1) {
   filter.Q.value = 6.5;
 
   const gain = audioCtx.createGain();
-  const peak = Math.min(0.09, 0.03 * intensity);
+  const peak = Math.min(0.045, 0.016 * intensity);
   gain.gain.setValueAtTime(0.001, now);
   gain.gain.linearRampToValueAtTime(peak, now + 0.015);
   gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.12);
