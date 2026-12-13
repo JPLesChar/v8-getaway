@@ -240,6 +240,151 @@ function updateContinuousAudio() {
   }
 }
 
+function silenceContinuousLoops() {
+  if (!synth.ready || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  synth.engineGain.gain.setTargetAtTime(0.0001, now, 0.05);
+  synth.sirenGain.gain.setTargetAtTime(0.0001, now, 0.05);
+}
+
+function initAudio() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    audioCtx = new AudioContextClass();
+  }
+  if (!synth.ready && audioCtx) {
+    setupContinuousLoops(audioCtx);
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function toggleMute() {
+  isMuted = !isMuted;
+  localStorage.setItem('muscle_heist_muted', isMuted);
+  updateMuteUI();
+  if (isMuted) {
+    silenceContinuousLoops();
+  } else {
+    initAudio();
+    playTone(520, 0.08, 'square', 780);
+  }
+}
+
+if (btnMute) {
+  btnMute.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleMute();
+  });
+}
+
+function playTone(freq, duration, type = 'square', slideTo = null, volume = 0.09) {
+  if (isMuted || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (slideTo) {
+    osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+  }
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playRefuelSound() {
+  if (isMuted || !audioCtx) return;
+  playTone(392, 0.08, 'square', 523, 0.1);
+  setTimeout(() => {
+    if (!isMuted && audioCtx) {
+      playTone(523, 0.14, 'square', 784, 0.11);
+    }
+  }, 85);
+}
+
+function playTireScreech(intensity = 1) {
+  if (isMuted || !audioCtx || !noiseBuffer) return;
+  const nowMs = performance.now();
+  if (nowMs - synth.lastScreechTime < 140) return;
+  synth.lastScreechTime = nowMs;
+
+  const now = audioCtx.currentTime;
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer;
+
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(1550, now);
+  filter.frequency.exponentialRampToValueAtTime(1180, now + 0.11);
+  filter.Q.value = 6.5;
+
+  const gain = audioCtx.createGain();
+  const peak = Math.min(0.05, 0.025 * intensity);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(peak, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.12);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  src.start(now);
+  src.stop(now + 0.13);
+}
+
+function updateContinuousAudio() {
+  if (!synth.ready || !audioCtx || isMuted) return;
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  if (audioCtx.state !== 'running') return;
+
+  if (gameState !== 'PLAYING') {
+    silenceContinuousLoops();
+    return;
+  }
+
+  const now = audioCtx.currentTime;
+  const isMoving = player && player.dir && (player.dir.x !== 0 || player.dir.y !== 0);
+  const idleOrCruisePitch = isMoving ? 96 : 74;
+  const basePitch = idleOrCruisePitch + (heat - 1) * 3 + (nosTimer > 0 ? 34 : 0);
+  const rumblePulse = Math.sin(animTick * 0.45) * 4.5;
+
+  synth.engineOsc.frequency.setTargetAtTime(Math.max(55, basePitch + rumblePulse), now, 0.04);
+  synth.engineFilter.frequency.setTargetAtTime(nosTimer > 0 ? 520 : (isMoving ? 360 : 250), now, 0.05);
+  synth.engineGain.gain.setTargetAtTime(nosTimer > 0 ? 0.075 : (isMoving ? 0.055 : 0.035), now, 0.06);
+
+  let closestDistTiles = Infinity;
+  for (let i = 0; i < gangsters.length; i++) {
+    const g = gangsters[i];
+    if (g.inHideout || g.wrecked) continue;
+    const dist = Math.hypot(player.x - g.x, player.y - g.y) / TILE;
+    if (dist < closestDistTiles) {
+      closestDistTiles = dist;
+    }
+  }
+
+  const maxSirenRange = 5.5;
+  if (closestDistTiles < maxSirenRange) {
+    const proximity = Math.max(0, Math.min(1, 1 - (closestDistTiles - 1.2) / (maxSirenRange - 1.2)));
+    const wailRate = nosTimer > 0 ? 0.07 : 0.1;
+    synth.sirenPhase += wailRate;
+    const wailFreq = 610 + Math.sin(synth.sirenPhase) * 165;
+    const targetSirenGain = proximity * (nosTimer > 0 ? 0.015 : 0.03);
+
+    synth.sirenOsc.frequency.setTargetAtTime(wailFreq, now, 0.03);
+    synth.sirenGain.gain.setTargetAtTime(Math.max(0.0001, targetSirenGain), now, 0.05);
+  } else {
+    synth.sirenGain.gain.setTargetAtTime(0.0001, now, 0.08);
+  }
+}
+
 // Directions
 const DIRS = {
   NONE: { x: 0, y: 0, angle: 0 },
