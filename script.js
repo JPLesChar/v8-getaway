@@ -396,9 +396,9 @@ function updateContinuousAudio() {
 
   // Sweep dual exhaust pipe rasp with RPM + NOS lift-off backfire pop
   if (synth.exhaustFilter && synth.exhaustGain) {
-    const exhaustFreq = 210 + load * 95;
-    const idleChug = idleFactor * Math.max(0, Math.sin(camPhase)) * 0.015;
-    const exhaustVol = 0.018 + Math.min(0.047, load * 0.025) + idleChug;
+    const exhaustFreq = 260 + load * 150;
+    const idleChug = idleFactor * Math.max(0, Math.sin(camPhase)) * 0.035;
+    const exhaustVol = 0.055 + Math.min(0.11, load * 0.055) + idleChug;
 
     synth.exhaustFilter.frequency.setTargetAtTime(exhaustFreq, now, 0.035);
     synth.exhaustGain.gain.setTargetAtTime(exhaustVol, now, 0.035);
