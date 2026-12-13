@@ -355,10 +355,11 @@ function updateContinuousAudio() {
   // Dark, heavy big-block pitch: ~32 Hz lopey idle -> ~46 Hz cruise -> ~66 Hz NOS
   const basePitch = nosTimer > 0 ? 66 : (isMoving ? 46 : 32);
 
-  // Asymmetric big-block camshaft lope ("chug-chug-pause")
+  // Subtle big-block camshaft lope
   const camPhase = animTick * 0.28;
-  const camLope = (Math.sin(camPhase) + 0.5 * Math.sin(camPhase * 2)) * (isMoving ? 2.2 : 3.4);
+  const camLope = (Math.sin(camPhase) + 0.5 * Math.sin(camPhase * 2)) * (isMoving ? 0.6 : 1.2);
   const targetFreq = Math.max(26, basePitch + camLope);
+
 
   synth.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.035);
   if (synth.subOsc) {
@@ -370,9 +371,9 @@ function updateContinuousAudio() {
   synth.engineFilter.frequency.setTargetAtTime(targetCutoff, now, 0.04);
 
   // Compensate gain for deep sub-bass frequencies
-  const lopePump = isMoving ? 0 : Math.max(0, Math.sin(camPhase)) * 0.03;
+  // Steady sub-bass gain with minimal idle pulse
+  const lopePump = isMoving ? 0 : Math.max(0, Math.sin(camPhase)) * 0.01;
   const targetGain = (nosTimer > 0 ? 0.17 : (isMoving ? 0.14 : 0.12)) + lopePump;
-  synth.engineGain.gain.setTargetAtTime(targetGain, now, 0.04);
 
   // Modulate dry air intake + subtle high-speed turbo whistle
   if (synth.intakeFilter && synth.intakeGain) {
