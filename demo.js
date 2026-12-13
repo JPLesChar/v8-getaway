@@ -1,19 +1,15 @@
 const demoAI = {
   active: false,
-  chosenDir: null,
   steerTimer: 0,
   stuckFrames: 0,
-  nosCooldown: 0,
-  lastX: null,
-  lastY: null,
+  lastX: 0,
+  lastY: 0,
 
   reset() {
-    this.chosenDir = null;
     this.steerTimer = 0;
     this.stuckFrames = 0;
-    this.nosCooldown = 0;
-    this.lastX = typeof player !== 'undefined' && player ? player.x : null;
-    this.lastY = typeof player !== 'undefined' && player ? player.y : null;
+    this.lastX = typeof player !== 'undefined' ? player.x : 0;
+    this.lastY = typeof player !== 'undefined' ? player.y : 0;
   },
 
   enable() {
@@ -23,117 +19,75 @@ const demoAI = {
 
   disable() {
     this.active = false;
-    this.reset();
   },
 
-  getCardinalDirs() {
-    const dirs = [];
-    if (typeof DIRS !== 'undefined') {
-      if (DIRS.UP) dirs.push(DIRS.UP);
-      if (DIRS.DOWN) dirs.push(DIRS.DOWN);
-      if (DIRS.LEFT) dirs.push(DIRS.LEFT);
-      if (DIRS.RIGHT) dirs.push(DIRS.RIGHT);
-    }
-    return dirs;
+  canGo(col, row, dir) {
+    if (!dir || (dir.x === 0 && dir.y === 0)) return false;
+    return Boolean(isWalkable(col + dir.x, row + dir.y, false, false));
   },
 
-  isBlockedAhead(dir) {
-    if (!dir || (dir.x === 0 && dir.y === 0)) return true;
-    if (typeof player === 'undefined' || !player || typeof TILE === 'undefined' || typeof isWalkable !== 'function') {
-      return false;
-    }
-    const col = Math.floor(player.x / TILE);
-    const row = Math.floor(player.y / TILE);
-    return !isWalkable(col + dir.x, row + dir.y, false, false);
-  },
+  pickSafeDirection(col, row, currentDir) {
+    const allDirs = [DIRS.UP, DIRS.DOWN, DIRS.LEFT, DIRS.RIGHT].filter(Boolean);
 
-  pickSafeDirection() {
-    const cardinalDirs = this.getCardinalDirs();
-    if (cardinalDirs.length === 0) return { x: 0, y: 0 };
+    // 1. Prefer walkable directions that are not reversing currentDir
+    const forwardOrSide = allDirs.filter((dir) => {
+      if (currentDir && isOpposite(currentDir, dir)) return false;
+      return this.canGo(col, row, dir);
+    });
 
-    let candidates = cardinalDirs.filter((d) => !this.isBlockedAhead(d));
-    if (candidates.length === 0) {
-      return DIRS && DIRS.NONE ? DIRS.NONE : { x: 0, y: 0 };
-    }
-
-    // Avoid immediate 180-degree reversals when other open paths exist
-    if (player.dir && typeof isOpposite === 'function') {
-      const nonReverse = candidates.filter((d) => !isOpposite(d, player.dir));
-      if (nonReverse.length > 0) {
-        candidates = nonReverse;
+    if (forwardOrSide.length > 0) {
+      // Slightly favor continuing straight when unobstructed so it drives smoothly
+      const straight = forwardOrSide.find(
+        (d) => currentDir && d.x === currentDir.x && d.y === currentDir.y
+      );
+      if (straight && Math.random() < 0.55) {
+        return straight;
       }
+      return forwardOrSide[Math.floor(Math.random() * forwardOrSide.length)];
     }
 
-    // Optional threat evasion if gangsters exist
-    if (typeof gangsters !== 'undefined' && typeof TILE !== 'undefined') {
-      let threat = null;
-      let bestDist = Infinity;
-
-      for (const g of gangsters) {
-        if (!g || g.inHideout || g.wrecked) continue;
-        const d = Math.hypot(g.x - player.x, g.y - player.y);
-        if (d < bestDist) {
-          bestDist = d;
-          threat = g;
-        }
-      }
-
-      if (threat && bestDist < TILE * 5) {
-        let bestChoice = candidates[0];
-        let furthestAfterMove = -Infinity;
-        const col = Math.floor(player.x / TILE);
-        const row = Math.floor(player.y / TILE);
-
-        for (const d of candidates) {
-          const nextX = typeof tileCenterX === 'function' ? tileCenterX(col + d.x) : (col + d.x + 0.5) * TILE;
-          const nextY = typeof tileCenterY === 'function' ? tileCenterY(row + d.y) : (row + d.y + 0.5) * TILE;
-          const distAfter = Math.hypot(threat.x - nextX, threat.y - nextY);
-          if (distAfter > furthestAfterMove) {
-            furthestAfterMove = distAfter;
-            bestChoice = d;
-          }
-        }
-        return bestChoice;
-      }
+    // 2. Dead end: allow reversing if that tile is walkable
+    const reverseOnly = allDirs.filter((dir) => this.canGo(col, row, dir));
+    if (reverseOnly.length > 0) {
+      return reverseOnly[0];
     }
 
-    return candidates[Math.floor(Math.random() * candidates.length)];
+    return currentDir;
   },
 
   update() {
-    if (!this.active || typeof player === 'undefined' || !player) return;
+    if (!this.active || typeof player === 'undefined') return;
 
-    if (this.lastX !== null && this.lastY !== null) {
-      const movedDist = Math.hypot(player.x - this.lastX, player.y - this.lastY);
-      this.stuckFrames = movedDist < 0.25 ? this.stuckFrames + 1 : 0;
+    const col = Math.floor(player.x / TILE);
+    const row = Math.floor(player.y / TILE);
+    const cx = tileCenterX(col);
+    const cy = tileCenterY(row);
+    const distToCenter = Math.hypot(player.x - cx, player.y - cy);
+    const nearCenter = distToCenter <= 9.0;
+
+    const moved = Math.hypot(player.x - this.lastX, player.y - this.lastY);
+    if (moved < 0.2) {
+      this.stuckFrames++;
+    } else {
+      this.stuckFrames = 0;
     }
     this.lastX = player.x;
     this.lastY = player.y;
 
-    if (this.nosCooldown > 0) this.nosCooldown--;
-    this.steerTimer--;
-
-    const currentDirBlocked = this.isBlockedAhead(player.dir);
-
-    if (!this.chosenDir || this.steerTimer <= 0 || currentDirBlocked || this.stuckFrames >= 8) {
-      this.chosenDir = this.pickSafeDirection();
-      this.steerTimer = 18 + Math.floor(Math.random() * 24);
-      this.stuckFrames = 0;
-
-      if (
-        !currentDirBlocked &&
-        this.nosCooldown === 0 &&
-        typeof nosTimer !== 'undefined' &&
-        nosTimer <= 0 &&
-        Math.random() < 0.25
-      ) {
-        nosTimer = 45;
-        this.nosCooldown = 180;
-      }
+    if (this.steerTimer > 0) {
+      this.steerTimer--;
     }
 
-    if (this.chosenDir) {
-      player.nextDir = this.chosenDir;
+    const blockedAhead = !this.canGo(col, row, player.dir);
+
+    // Only pick a new direction when near a tile center (or stuck for > 25 frames)
+    if ((nearCenter && (blockedAhead || this.steerTimer === 0)) || this.stuckFrames > 25) {
+      const chosen = this.pickSafeDirection(col, row, player.dir);
+      if (chosen && this.canGo(col, row, chosen)) {
+        player.nextDir = chosen;
+        this.steerTimer = 14;
+        this.stuckFrames = 0;
+      }
     }
   }
 };
