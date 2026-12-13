@@ -346,8 +346,8 @@ function updateContinuousAudio() {
   }
 
   // Keep cutoff dry and low; open slightly only when on throttle/NOS
-  const targetCutoff = nosTimer > 0 ? 270 : (isMoving ? 195 : 155);
-  synth.engineFilter.frequency.setTargetAtTime(targetCutoff, now, 0.04);
+  const targetCutoff = nosTimer > 0 ? 220 : (isMoving ? 160 : 125);
+  synth.engineFilter.frequency.setTargetAtTime(targetCutoff, now, 0.04)
 
   // Compensate gain for deep sub-bass frequencies
   const lopePump = isMoving ? 0 : Math.max(0, Math.sin(camPhase)) * 0.025;
