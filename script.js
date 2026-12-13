@@ -303,7 +303,7 @@ function playTireScreech(intensity = 1) {
   filter.Q.value = 6.5;
 
   const gain = audioCtx.createGain();
-  const peak = Math.min(0.09, 0.05 * intensity);
+  const peak = Math.min(0.09, 0.03 * intensity);
   gain.gain.setValueAtTime(0.001, now);
   gain.gain.linearRampToValueAtTime(peak, now + 0.015);
   gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.12);
@@ -315,7 +315,28 @@ function playTireScreech(intensity = 1) {
   src.start(now);
   src.stop(now + 0.13);
 }
+function playExhaustPop() {
+  if (isMuted || !audioCtx || !noiseBuffer) return;
+  const now = audioCtx.currentTime;
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer;
 
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(380, now);
+  filter.frequency.exponentialRampToValueAtTime(100, now + 0.09);
+
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.11, now);
+  gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.095);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  src.start(now);
+  src.stop(now + 0.1);
+}
 function updateContinuousAudio() {
   if (!synth.ready || !audioCtx || isMuted) return;
   if (audioCtx.state === 'suspended') {
