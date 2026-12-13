@@ -128,16 +128,15 @@ function setupContinuousLoops(ctx) {
   const engineFilter = ctx.createBiquadFilter();
   const engineGain = ctx.createGain();
 
-  engineOsc.type = 'sawtooth';
-  engineOsc.frequency.value = 38;
+  engineOsc.type = 'triangle';
+  engineOsc.frequency.value = 34;
 
   subOsc.type = 'triangle';
-  subOsc.frequency.value = 38;
+  subOsc.frequency.value = 34;
 
-  // Dry, tight low-pass (low Q = zero synthetic resonance)
   engineFilter.type = 'lowpass';
-  engineFilter.frequency.value = 165;
-  engineFilter.Q.value = 0.7;
+  engineFilter.frequency.value = 110;
+  engineFilter.Q.value = 0.5;
 
   engineGain.gain.value = 0.0001;
 
