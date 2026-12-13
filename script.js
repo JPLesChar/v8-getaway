@@ -162,12 +162,32 @@ function setupContinuousLoops(ctx) {
 
   noiseBuffer = createNoiseBuffer(ctx);
 
+  // Dry carburetor / intake air aspiration loop
+  const intakeSrc = ctx.createBufferSource();
+  intakeSrc.buffer = noiseBuffer;
+  intakeSrc.loop = true;
+
+  const intakeFilter = ctx.createBiquadFilter();
+  intakeFilter.type = 'bandpass';
+  intakeFilter.frequency.value = 1850;
+  intakeFilter.Q.value = 8.5;
+
+  const intakeGain = ctx.createGain();
+  intakeGain.gain.value = 0.0001;
+
+  intakeSrc.connect(intakeFilter);
+  intakeFilter.connect(intakeGain);
+  intakeGain.connect(ctx.destination);
+  intakeSrc.start();
+
   synth.engineOsc = engineOsc;
   synth.subOsc = subOsc;
   synth.engineFilter = engineFilter;
   synth.engineGain = engineGain;
   synth.sirenOsc = sirenOsc;
   synth.sirenGain = sirenGain;
+  synth.intakeFilter = intakeFilter;
+  synth.intakeGain = intakeGain;
   synth.ready = true;
 }
 
@@ -176,6 +196,9 @@ function silenceContinuousLoops() {
   const now = audioCtx.currentTime;
   synth.engineGain.gain.setTargetAtTime(0.0001, now, 0.05);
   synth.sirenGain.gain.setTargetAtTime(0.0001, now, 0.05);
+  if (synth.intakeGain) {
+    synth.intakeGain.gain.setTargetAtTime(0.0001, now, 0.05);
+  }
 }
 
 function initAudio() {
@@ -305,6 +328,14 @@ function updateContinuousAudio() {
   const lopePump = isMoving ? 0 : Math.max(0, Math.sin(camPhase)) * 0.025;
   const targetGain = (nosTimer > 0 ? 0.14 : (isMoving ? 0.11 : 0.095)) + lopePump;
   synth.engineGain.gain.setTargetAtTime(targetGain, now, 0.04);
+
+  // Modulate dry air intake aspiration
+  if (synth.intakeFilter && synth.intakeGain) {
+    const intakeFreq = nosTimer > 0 ? 2550 : (isMoving ? 1950 : 1650);
+    const intakeVol = nosTimer > 0 ? 0.016 : (isMoving ? 0.006 : 0.0012);
+    synth.intakeFilter.frequency.setTargetAtTime(intakeFreq, now, 0.05);
+    synth.intakeGain.gain.setTargetAtTime(intakeVol, now, 0.05);
+  }
 
   let closestDistTiles = Infinity;
   for (let i = 0; i < gangsters.length; i++) {
