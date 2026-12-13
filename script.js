@@ -370,10 +370,10 @@ function updateContinuousAudio() {
   const targetCutoff = nosTimer > 0 ? 185 : (isMoving ? 135 : 105);
   synth.engineFilter.frequency.setTargetAtTime(targetCutoff, now, 0.04);
 
-  // Compensate gain for deep sub-bass frequencies
   // Steady sub-bass gain with minimal idle pulse
   const lopePump = isMoving ? 0 : Math.max(0, Math.sin(camPhase)) * 0.01;
   const targetGain = (nosTimer > 0 ? 0.17 : (isMoving ? 0.14 : 0.12)) + lopePump;
+  synth.engineGain.gain.setTargetAtTime(targetGain, now, 0.04);
 
   // Modulate dry air intake + subtle high-speed turbo whistle
   if (synth.intakeFilter && synth.intakeGain) {
