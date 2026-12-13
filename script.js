@@ -386,10 +386,11 @@ function updateContinuousAudio() {
   const targetGain = 0.12 + Math.min(0.05, load * 0.025) + lopePump;
   synth.engineGain.gain.setTargetAtTime(targetGain, now, 0.035);
 
-  // Sweep air intake & turbo whistle continuously with RPM
+  // Sweep air intake & turbo whistle from a light idle hiss up to a high-speed whistle
   if (synth.intakeFilter && synth.intakeGain) {
-    const intakeFreq = 1400 + load * 1900;
-    const intakeVol = 0.0001 + Math.pow(Math.min(1.45, load), 1.4) * 0.0045;
+    const clampedLoad = Math.min(1.45, Math.max(0, load));
+    const intakeFreq = 1550 + clampedLoad * 2000;
+    const intakeVol = 0.0035 + Math.pow(clampedLoad, 1.5) * 0.011;
     synth.intakeFilter.frequency.setTargetAtTime(intakeFreq, now, 0.04);
     synth.intakeGain.gain.setTargetAtTime(intakeVol, now, 0.04);
   }
