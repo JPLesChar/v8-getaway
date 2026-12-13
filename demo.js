@@ -23,33 +23,41 @@ const demoAI = {
 
   canGo(col, row, dir) {
     if (!dir || (dir.x === 0 && dir.y === 0)) return false;
-    return Boolean(isWalkable(col + dir.x, row + dir.y, false, false));
+    const nc = col + dir.x;
+    const nr = row + dir.y;
+    if (typeof ROWS !== 'undefined' && (nr < 0 || nr >= ROWS)) return false;
+    if (typeof COLS !== 'undefined' && (nc < 0 || nc >= COLS)) return false;
+    return isWalkable(nc, nr, false, false) === true;
   },
 
   pickSafeDirection(col, row, currentDir) {
     const allDirs = [DIRS.UP, DIRS.DOWN, DIRS.LEFT, DIRS.RIGHT].filter(Boolean);
 
-    // 1. Prefer walkable directions that are not reversing currentDir
-    const forwardOrSide = allDirs.filter((dir) => {
+    // 1. Walkable directions that do not immediately reverse currentDir
+    const nonReverse = allDirs.filter((dir) => {
       if (currentDir && isOpposite(currentDir, dir)) return false;
       return this.canGo(col, row, dir);
     });
 
-    if (forwardOrSide.length > 0) {
-      // Slightly favor continuing straight when unobstructed so it drives smoothly
-      const straight = forwardOrSide.find(
+    if (nonReverse.length > 0) {
+      const straight = nonReverse.find(
         (d) => currentDir && d.x === currentDir.x && d.y === currentDir.y
       );
-      if (straight && Math.random() < 0.55) {
+      // Keep going straight if open and timer hasn't expired, otherwise pick a valid turn
+      if (straight && this.steerTimer > 0) {
         return straight;
       }
-      return forwardOrSide[Math.floor(Math.random() * forwardOrSide.length)];
+      const turns = nonReverse.filter((d) => d !== straight);
+      if (turns.length > 0 && (!straight || Math.random() < 0.65)) {
+        return turns[Math.floor(Math.random() * turns.length)];
+      }
+      return straight || nonReverse[0];
     }
 
-    // 2. Dead end: allow reversing if that tile is walkable
-    const reverseOnly = allDirs.filter((dir) => this.canGo(col, row, dir));
-    if (reverseOnly.length > 0) {
-      return reverseOnly[0];
+    // 2. Dead end: only reverse if the opposite tile is walkable
+    const reverseDirs = allDirs.filter((dir) => this.canGo(col, row, dir));
+    if (reverseDirs.length > 0) {
+      return reverseDirs[0];
     }
 
     return currentDir;
@@ -63,10 +71,10 @@ const demoAI = {
     const cx = tileCenterX(col);
     const cy = tileCenterY(row);
     const distToCenter = Math.hypot(player.x - cx, player.y - cy);
-    const nearCenter = distToCenter <= 9.0;
+    const nearCenter = distToCenter <= 10.5;
 
     const moved = Math.hypot(player.x - this.lastX, player.y - this.lastY);
-    if (moved < 0.2) {
+    if (moved < 0.25) {
       this.stuckFrames++;
     } else {
       this.stuckFrames = 0;
@@ -80,12 +88,16 @@ const demoAI = {
 
     const blockedAhead = !this.canGo(col, row, player.dir);
 
-    // Only pick a new direction when near a tile center (or stuck for > 25 frames)
-    if ((nearCenter && (blockedAhead || this.steerTimer === 0)) || this.stuckFrames > 25) {
+    // Keep nextDir valid: if nextDir is no longer walkable from current tile, clear/re-pick
+    if (player.nextDir && !this.canGo(col, row, player.nextDir) && !isOpposite(player.dir, player.nextDir)) {
+      player.nextDir = player.dir;
+    }
+
+    if ((nearCenter && (blockedAhead || this.steerTimer === 0)) || this.stuckFrames > 20) {
       const chosen = this.pickSafeDirection(col, row, player.dir);
       if (chosen && this.canGo(col, row, chosen)) {
         player.nextDir = chosen;
-        this.steerTimer = 14;
+        this.steerTimer = 12;
         this.stuckFrames = 0;
       }
     }
