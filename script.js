@@ -858,6 +858,10 @@ canvas.addEventListener('touchend', (e) => {
 
 // Player Movement & Pickup Logic (Wide 11px snap window for 34px mobile tiles)
 function updatePlayer() {
+  if (typeof demoAI !== 'undefined' && demoAI.active) {
+    demoAI.update();
+  }
+
   const col = Math.floor(player.x / TILE);
   const row = Math.floor(player.y / TILE);
   const cx = tileCenterX(col);
@@ -885,89 +889,89 @@ function updatePlayer() {
   const activeSpeed = nosTimer > 0 ? player.speed * 1.2 : player.speed;
   let nextX = player.x + player.dir.x * activeSpeed;
   let nextY = player.y + player.dir.y * activeSpeed;
+}
 
-  if (player.dir.x !== 0) {
-    nextY += (cy - nextY) * 0.35;
-  } else if (player.dir.y !== 0) {
-    nextX += (cx - nextX) * 0.35;
+if (player.dir.x !== 0) {
+  nextY += (cy - nextY) * 0.35;
+} else if (player.dir.y !== 0) {
+  nextX += (cx - nextX) * 0.35;
+}
+
+const aheadC = col + player.dir.x;
+const aheadR = row + player.dir.y;
+if (!isWalkable(aheadC, aheadR, false, false)) {
+  if (player.dir.x > 0 && nextX > cx) nextX = cx;
+  if (player.dir.x < 0 && nextX < cx) nextX = cx;
+  if (player.dir.y > 0 && nextY > cy) nextY = cy;
+  if (player.dir.y < 0 && nextY < cy) nextY = cy;
+}
+
+player.x = nextX;
+player.y = nextY;
+
+if (player.x < -TILE / 2) {
+  player.x = COLS * TILE + TILE / 2;
+} else if (player.x > COLS * TILE + TILE / 2) {
+  player.x = -TILE / 2;
+}
+
+if (nosTimer > 0 && Math.random() < 0.4) {
+  skidMarks.push({ x: player.x, y: player.y, alpha: 0.35 });
+}
+
+const curC = Math.floor(player.x / TILE);
+const curR = Math.floor(player.y / TILE);
+if (curR >= 0 && curR < ROWS && curC >= 0 && curC < COLS) {
+  const cell = map[curR][curC];
+  if (cell === '.') {
+    map[curR][curC] = ' ';
+    lootCollected++;
+    addScore(10);
+    playTone(620 + (lootCollected % 4) * 55, 0.035, 'square', 820, 0.05);
+  } else if (cell === 'o') {
+    map[curR][curC] = ' ';
+    lootCollected++;
+    nosTimer = Math.max(320, 600 - (heat - 1) * 35);
+    ramCombo = 0;
+    addScore(50, player.x, player.y - 12);
+    addPopup('NOS BOOST!', player.x, player.y - 28, '#00f5d4');
+    playTone(190, 0.35, 'sawtooth', 760, 0.12);
+  } else if (cell === 'b') {
+    map[curR][curC] = ' ';
+    lootCollected++;
+    addScore(150, player.x, player.y - 12, '#38bdf8');
+    dispatchPoliceBackup(2);
   }
 
-  const aheadC = col + player.dir.x;
-  const aheadR = row + player.dir.y;
-  if (!isWalkable(aheadC, aheadR, false, false)) {
-    if (player.dir.x > 0 && nextX > cx) nextX = cx;
-    if (player.dir.x < 0 && nextX < cx) nextX = cx;
-    if (player.dir.y > 0 && nextY > cy) nextY = cy;
-    if (player.dir.y < 0 && nextY < cy) nextY = cy;
+  const progress = lootCollected / Math.max(1, totalLoot);
+  if (!bonusItem.active && (
+    (progress >= 0.15 && bonusItem.spawnCount === 0) ||
+    (progress >= 0.45 && bonusItem.spawnCount === 1) ||
+    (progress >= 0.75 && bonusItem.spawnCount === 2)
+  )) {
+    spawnBonusDrop();
   }
 
-  player.x = nextX;
-  player.y = nextY;
-
-  if (player.x < -TILE / 2) {
-    player.x = COLS * TILE + TILE / 2;
-  } else if (player.x > COLS * TILE + TILE / 2) {
-    player.x = -TILE / 2;
+  if (bonusItem.active && Math.hypot(player.x - bonusItem.x, player.y - bonusItem.y) < 20) {
+    const kind = bonusItem.kind;
+    bonusItem.active = false;
+    if (kind === 'civilian') {
+      addScore(500, bonusItem.x, bonusItem.y - 12, '#4ade80');
+      addPopup('VIP SAVED!', bonusItem.x, bonusItem.y - 28, '#4ade80');
+      playTone(480, 0.2, 'square', 960, 0.11);
+    } else if (kind === 'extraLife') {
+      addExtraCar(bonusItem.x, bonusItem.y - 16);
+    } else {
+      addScore(300 * Math.min(heat, 5), bonusItem.x, bonusItem.y - 12, '#ffbe0b');
+      playTone(440, 0.25, 'square', 1180, 0.11);
+    }
   }
 
-  if (nosTimer > 0 && Math.random() < 0.4) {
-    skidMarks.push({ x: player.x, y: player.y, alpha: 0.35 });
-  }
-
-  const curC = Math.floor(player.x / TILE);
-  const curR = Math.floor(player.y / TILE);
-  if (curR >= 0 && curR < ROWS && curC >= 0 && curC < COLS) {
-    const cell = map[curR][curC];
-    if (cell === '.') {
-      map[curR][curC] = ' ';
-      lootCollected++;
-      addScore(10);
-      playTone(620 + (lootCollected % 4) * 55, 0.035, 'square', 820, 0.05);
-    } else if (cell === 'o') {
-      map[curR][curC] = ' ';
-      lootCollected++;
-      nosTimer = Math.max(320, 600 - (heat - 1) * 35);
-      ramCombo = 0;
-      addScore(50, player.x, player.y - 12);
-      addPopup('NOS BOOST!', player.x, player.y - 28, '#00f5d4');
-      playTone(190, 0.35, 'sawtooth', 760, 0.12);
-    } else if (cell === 'b') {
-      map[curR][curC] = ' ';
-      lootCollected++;
-      addScore(150, player.x, player.y - 12, '#38bdf8');
-      dispatchPoliceBackup(2);
-    }
-
-    const progress = lootCollected / Math.max(1, totalLoot);
-    if (!bonusItem.active && (
-      (progress >= 0.15 && bonusItem.spawnCount === 0) ||
-      (progress >= 0.45 && bonusItem.spawnCount === 1) ||
-      (progress >= 0.75 && bonusItem.spawnCount === 2)
-    )) {
-      spawnBonusDrop();
-    }
-
-    if (bonusItem.active && Math.hypot(player.x - bonusItem.x, player.y - bonusItem.y) < 20) {
-      const kind = bonusItem.kind;
-      bonusItem.active = false;
-      if (kind === 'civilian') {
-        addScore(500, bonusItem.x, bonusItem.y - 12, '#4ade80');
-        addPopup('VIP SAVED!', bonusItem.x, bonusItem.y - 28, '#4ade80');
-        playTone(480, 0.2, 'square', 960, 0.11);
-      } else if (kind === 'extraLife') {
-        addExtraCar(bonusItem.x, bonusItem.y - 16);
-      } else {
-        addScore(300 * Math.min(heat, 5), bonusItem.x, bonusItem.y - 12, '#ffbe0b');
-        playTone(440, 0.25, 'square', 1180, 0.11);
-      }
-    }
-
-    if (lootCollected >= totalLoot) {
-      gameState = 'STAGE_CLEAR';
-      stateTimer = 100;
-      addPopup(`HEAT ${heat} CLEARED!`, canvas.width / 2, canvas.height / 2, '#00f5d4');
-      playTone(330, 0.45, 'square', 990, 0.12);
-    }
+  if (lootCollected >= totalLoot) {
+    gameState = 'STAGE_CLEAR';
+    stateTimer = 100;
+    addPopup(`HEAT ${heat} CLEARED!`, canvas.width / 2, canvas.height / 2, '#00f5d4');
+    playTone(330, 0.45, 'square', 990, 0.12);
   }
 }
 
