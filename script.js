@@ -1339,6 +1339,9 @@ function update() {
   }
 
   if (gameState !== 'PLAYING') {
+    if (gameState === 'START' && typeof demoAI !== 'undefined' && demoAI.active) {
+      updatePlayer();
+    }
     updateContinuousAudio();
     return;
   }
