@@ -126,7 +126,7 @@
     finalHeat.racers = roster.map((entry, i) => ({
       ...entry,
       t: (1 - i * 0.035 + 1) % 1,
-      lap: i === 0 ? 1 : 0,
+      lap: 1,
       laneOffset: (i % 3 - 1) * 18,
       targetLaneOffset: (i % 3 - 1) * 18,
       speed: entry.baseSpeed,
