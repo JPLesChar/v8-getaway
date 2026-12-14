@@ -63,7 +63,7 @@
       isPlayer: false,
       isVIP: true,
       color: '#facc15',
-      baseSpeed: 0.092
+      baseSpeed: 0.097
     });
 
     const sourceGangsters =
@@ -77,7 +77,7 @@
           isPlayer: false,
           isVIP: false,
           color: g.color || (idx % 2 === 0 ? '#f87171' : '#c084fc'),
-          baseSpeed: 0.088 + (idx % 3) * 0.004
+          baseSpeed: 0.096 + (idx % 3) * 0.0015
         });
       });
     } else {
@@ -89,14 +89,13 @@
           isPlayer: false,
           isVIP: false,
           color: colors[idx % colors.length],
-          baseSpeed: 0.088 + (idx % 3) * 0.004
+          baseSpeed: 0.096 + (idx % 3) * 0.0015
         });
       });
     }
 
     return roster;
   }
-
   function createBoosters() {
     return [
       { id: 'b1', t: 0.16, lane: -18, cooldown: 0 },
@@ -493,21 +492,34 @@
       const desiredSpeed = r.baseSpeed * speedMult;
       r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 5);
     } else {
-      // AI / Running VIP semi-autopilot behavior
-      const aiWobble = Math.sin(finalHeat.elapsed * 1.7 + r.name.length) * 16;
-      r.targetLaneOffset = r.isVIP ? -6 : aiWobble;
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 4.5);
+      // AI / Running VIP semi-autopilot behavior: steer toward nearby active boost pads
+      let desiredLane = r.isVIP ? -6 : Math.sin(finalHeat.elapsed * 1.5 + r.name.length) * 14;
+      let bestPadDist = 0.16;
 
-      let aiMult = 1.0;
-      if (r.boostTimer > 0) aiMult += 0.34;
+      for (const b of finalHeat.boosters) {
+        if (b.cooldown > 0) continue;
+        let ahead = b.t - r.t;
+        if (ahead < 0) ahead += 1;
+        if (ahead > 0.005 && ahead < bestPadDist) {
+          bestPadDist = ahead;
+          desiredLane = b.lane;
+        }
+      }
+
+      r.targetLaneOffset = desiredLane;
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6.5);
+
+      // Competitive pace: match player boost power + periodic push-to-pass surges
+      const pushSurge = Math.sin(finalHeat.elapsed * 2.1 + r.name.length * 1.7) > 0.35 ? 0.12 : 0;
+      let aiMult = 1.0 + pushSurge;
+      if (r.boostTimer > 0) aiMult += 0.38;
       if (r.fuel <= 0) aiMult *= 0.48;
       if (r.lap === LAPS_TOTAL && !r.hasPitted && r.t > 0.88) {
-        // Mandatory pit penalty if AI skips pit window
         aiMult *= 0.65;
       }
 
       const desiredSpeed = r.baseSpeed * aiMult;
-      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 4.5);
+      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 5.0);
     }
 
     if (r.boostTimer > 0) {
