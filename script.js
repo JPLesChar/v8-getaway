@@ -757,7 +757,28 @@ function tileCenterY(r) {
 function isOpposite(d1, d2) {
   return (d1.x !== 0 && d1.x === -d2.x) || (d1.y !== 0 && d1.y === -d2.y);
 }
+function isDemoActive() {
+  return typeof demoAI !== 'undefined' && demoAI && Boolean(demoAI.active);
+}
 
+function stopDemoAI() {
+  if (typeof demoAI !== 'undefined' && demoAI) {
+    if (typeof demoAI.disable === 'function') {
+      demoAI.disable();
+    }
+    demoAI.active = false;
+  }
+}
+
+function steerPlayer(dir) {
+  initAudio();
+  if (isDemoActive()) return;
+  if (gameState === 'START' || gameState === 'GAMEOVER') {
+    startNewGame();
+    return;
+  }
+  player.nextDir = dir;
+}
 function steerPlayer(dir) {
   initAudio();
   if (gameState === 'START' || gameState === 'GAMEOVER') {
@@ -820,6 +841,33 @@ function bindTouchBtn(id, dir) {
     e.preventDefault();
     initAudio();
     steerPlayer(dir);
+    function canStartFromInput() {
+      const inDemo = typeof demoAI !== 'undefined' && demoAI && Boolean(demoAI.active);
+      return gameState === 'START' || gameState === 'GAMEOVER' || inDemo;
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+          document.activeElement.blur();
+        }
+        if (canStartFromInput()) {
+          e.preventDefault();
+          startNewGame();
+        }
+      }
+    });
+
+    window.addEventListener('pointerdown', (e) => {
+      if (e.target && e.target.closest && e.target.closest('button')) {
+        return;
+      }
+      if (canStartFromInput()) {
+        initAudio();
+        startNewGame();
+      }
+    });
+
   });
 }
 
@@ -1700,8 +1748,21 @@ function loop() {
   rafId = requestAnimationFrame(loop);
 }
 
+function startDemoOnLoad() {
+  if (typeof demoAI === 'undefined' || !demoAI) return;
+  if (typeof demoAI.enable === 'function') {
+    demoAI.enable();
+  } else {
+    demoAI.active = true;
+    if (typeof demoAI.reset === 'function') {
+      demoAI.reset();
+    }
+  }
+}
+
 buildMap();
 updateHUD();
+startDemoOnLoad();
 if (rafId !== null) cancelAnimationFrame(rafId);
 lastFrameTime = performance.now();
 rafId = requestAnimationFrame(loop);
