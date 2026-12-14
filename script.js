@@ -701,6 +701,7 @@ function dispatchPoliceBackup(count = 1) {
 }
 
 function startNewGame() {
+  if (typeof demoAI !== 'undefined') demoAI.disable();
   initAudio();
   score = 0;
   heat = 1;
@@ -768,12 +769,22 @@ function steerPlayer(dir) {
 
 // Input Listeners (Keyboard, Touch Buttons, Swipe)
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') {
+    const inDemo = typeof demoAI !== 'undefined' && demoAI.active;
+    if (gameState === 'START' || gameState === 'GAMEOVER' || inDemo) {
+      e.preventDefault();
+      startNewGame();
+    }
+    return;
+  }
+
   if (e.code === 'KeyM') {
     toggleMute();
     return;
   }
   if (e.code === 'Space') {
-    if (gameState === 'START' || gameState === 'GAMEOVER') {
+    const inDemo = typeof demoAI !== 'undefined' && demoAI.active;
+    if (gameState === 'START' || gameState === 'GAMEOVER' || inDemo) {
       e.preventDefault();
       startNewGame();
     }
