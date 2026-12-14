@@ -116,6 +116,7 @@
       : buildGridRoster();
 
     finalHeat.active = true;
+    initNascarAudio();
     finalHeat.phase = 'RACING';
     finalHeat.elapsed = 0;
     finalHeat.podium = [];
@@ -142,6 +143,9 @@
   }
 
   function cleanup() {
+    if (nascarAudio.ready && nascarAudio.ctx && nascarAudio.masterGain) {
+      nascarAudio.masterGain.gain.setTargetAtTime(0.0001, nascarAudio.ctx.currentTime, 0.05);
+    }
     finalHeat.active = false;
     finalHeat.phase = 'RACING';
     finalHeat.racers = [];
@@ -187,7 +191,231 @@
       setTimeout(() => playCue(n.f, n.d, 'triangle', n.f * 1.01, 0.14), n.delay);
     });
   }
+  // --- TV-Broadcast NASCAR Audio Synthesizer ---
+  const nascarAudio = {
+    ctx: null,
+    ready: false,
+    masterGain: null,
+    v8Osc1: null,
+    v8Osc2: null,
+    packOsc: null,
+    engineFilter: null,
+    engineGain: null,
+    windFilter: null,
+    windGain: null,
+    lastFlybyTime: 0,
+    lastWrenchTime: 0
+  };
 
+  function initNascarAudio() {
+    if (typeof isMuted !== 'undefined' && isMuted) return;
+
+    if (!nascarAudio.ctx) {
+      if (typeof audioCtx !== 'undefined' && audioCtx) {
+        nascarAudio.ctx = audioCtx;
+      } else {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        nascarAudio.ctx = new AudioCtx();
+      }
+    }
+
+    const ctx = nascarAudio.ctx;
+    if (ctx.state === 'suspended') {
+      ctx.resume();
+    }
+    if (nascarAudio.ready) return;
+
+    const masterGain = ctx.createGain();
+    masterGain.gain.value = 0.0001;
+    masterGain.connect(ctx.destination);
+
+    // Dual V8 cylinder banks + background pack drone
+    const v8Osc1 = ctx.createOscillator();
+    const v8Osc2 = ctx.createOscillator();
+    const packOsc = ctx.createOscillator();
+    v8Osc1.type = 'sawtooth';
+    v8Osc2.type = 'triangle';
+    packOsc.type = 'sawtooth';
+
+    v8Osc1.frequency.value = 78;
+    v8Osc2.frequency.value = 117;
+    packOsc.frequency.value = 92;
+
+    const engineFilter = ctx.createBiquadFilter();
+    engineFilter.type = 'lowpass';
+    engineFilter.frequency.value = 340;
+    engineFilter.Q.value = 2.4;
+
+    const engineGain = ctx.createGain();
+    engineGain.gain.value = 0.16;
+
+    v8Osc1.connect(engineFilter);
+    v8Osc2.connect(engineFilter);
+    packOsc.connect(engineFilter);
+    engineFilter.connect(engineGain);
+    engineGain.connect(masterGain);
+
+    v8Osc1.start();
+    v8Osc2.start();
+    packOsc.start();
+
+    // Aerodynamic draft & tire-on-asphalt wash
+    const bufferSize = ctx.sampleRate * 1.5;
+    const noiseBuf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (lastOut + 0.04 * white) / 1.04;
+      lastOut = data[i];
+      data[i] *= 2.8;
+    }
+
+    const windSrc = ctx.createBufferSource();
+    windSrc.buffer = noiseBuf;
+    windSrc.loop = true;
+
+    const windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'bandpass';
+    windFilter.frequency.value = 620;
+    windFilter.Q.value = 1.2;
+
+    const windGain = ctx.createGain();
+    windGain.gain.value = 0.06;
+
+    windSrc.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(masterGain);
+    windSrc.start();
+
+    nascarAudio.masterGain = masterGain;
+    nascarAudio.v8Osc1 = v8Osc1;
+    nascarAudio.v8Osc2 = v8Osc2;
+    nascarAudio.packOsc = packOsc;
+    nascarAudio.engineFilter = engineFilter;
+    nascarAudio.engineGain = engineGain;
+    nascarAudio.windFilter = windFilter;
+    nascarAudio.windGain = windGain;
+    nascarAudio.ready = true;
+  }
+
+  function triggerDopplerFlyby(relSpeed = 1) {
+    if (!nascarAudio.ready || (typeof isMuted !== 'undefined' && isMuted)) return;
+    const nowMs = performance.now();
+    if (nowMs - nascarAudio.lastFlybyTime < 650) return;
+    nascarAudio.lastFlybyTime = nowMs;
+
+    const ctx = nascarAudio.ctx;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = 'sawtooth';
+    const startFreq = 260 + Math.min(90, relSpeed * 60);
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(startFreq * 0.46, now + 0.48);
+
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(950, now);
+    filter.frequency.exponentialRampToValueAtTime(320, now + 0.48);
+    filter.Q.value = 2.0;
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.14);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.52);
+  }
+
+  function triggerPitWrench() {
+    if (!nascarAudio.ready || (typeof isMuted !== 'undefined' && isMuted)) return;
+    const nowMs = performance.now();
+    if (nowMs - nascarAudio.lastWrenchTime < 420) return;
+    nascarAudio.lastWrenchTime = nowMs;
+
+    const ctx = nascarAudio.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(1180, now);
+    osc.frequency.setValueAtTime(1320, now + 0.06);
+
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  function updateNascarAudio() {
+    if (!nascarAudio.ready || !nascarAudio.ctx) return;
+    const ctx = nascarAudio.ctx;
+    const now = ctx.currentTime;
+    const muted = typeof isMuted !== 'undefined' && isMuted;
+
+    if (!finalHeat.active || muted || finalHeat.phase !== 'RACING') {
+      nascarAudio.masterGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      return;
+    }
+
+    const player = finalHeat.racers.find((r) => r.isPlayer);
+    if (!player) return;
+
+    const controls = readPlayerControls();
+    const speedRatio = Math.max(0.25, player.speed / Math.max(0.01, player.baseSpeed));
+
+    let baseHz = 68 + speedRatio * 46;
+    if (player.inPit) {
+      baseHz = 54 + Math.sin(finalHeat.elapsed * 38) * 4;
+      triggerPitWrench();
+    } else {
+      if (controls.throttle) baseHz += 12;
+      if (controls.brake) baseHz -= 14;
+      if (player.boostTimer > 0) baseHz += 24;
+    }
+
+    let packProximity = 0;
+    for (const r of finalHeat.racers) {
+      if (r.isPlayer || r.finished) continue;
+      let dtLap = Math.abs(r.t - player.t);
+      if (dtLap > 0.5) dtLap = 1 - dtLap;
+      if (dtLap < 0.08) {
+        packProximity = Math.max(packProximity, 1 - dtLap / 0.08);
+        if (dtLap < 0.022 && Math.abs(r.speed - player.speed) > 0.004) {
+          triggerDopplerFlyby(Math.abs(r.speed - player.speed) * 40);
+        }
+      }
+    }
+
+    nascarAudio.masterGain.gain.setTargetAtTime(0.85, now, 0.06);
+    nascarAudio.v8Osc1.frequency.setTargetAtTime(baseHz, now, 0.04);
+    nascarAudio.v8Osc2.frequency.setTargetAtTime(baseHz * 1.498, now, 0.04);
+    nascarAudio.packOsc.frequency.setTargetAtTime(
+      baseHz * 1.12 + Math.sin(finalHeat.elapsed * 3.1) * 5,
+      now,
+      0.08
+    );
+
+    const cutoff = 280 + speedRatio * 240 + (player.boostTimer > 0 ? 220 : 0) + packProximity * 140;
+    nascarAudio.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.05);
+
+    const windFreq = 520 + speedRatio * 420 + packProximity * 260;
+    const windVol = 0.04 + speedRatio * 0.045 + packProximity * 0.05;
+    nascarAudio.windFilter.frequency.setTargetAtTime(windFreq, now, 0.06);
+    nascarAudio.windGain.gain.setTargetAtTime(windVol, now, 0.06);
+  }
   function readPlayerControls() {
     const keys = typeof window.__pressedKeys === 'object' && window.__pressedKeys
       ? window.__pressedKeys
@@ -353,6 +581,8 @@
         playVictoryFanfare();
       }
     }
+
+    updateNascarAudio();
   }
 
   function drawTrack(ctx, canvas) {
