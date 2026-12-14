@@ -341,22 +341,34 @@ function playExhaustPop() {
   src.start(now);
   src.stop(now + 0.1);
 }
+
 function updateContinuousAudio() {
-  if (!synth.ready || !audioCtx || isMuted) return;
+  if (!synth.ready || !audioCtx) return;
   if (audioCtx.state === 'suspended') {
     audioCtx.resume();
   }
   if (audioCtx.state !== 'running') return;
 
+  const now = audioCtx.currentTime;
   const isDemoActive = typeof demoAI !== 'undefined' && demoAI.active;
-  const canDemoDrive = isDemoActive && gameState !== 'STAGE_CLEAR' && gameState !== 'WRECKED' && gameState !== 'GAMEOVER';
+  const canDemoDrive =
+    isDemoActive &&
+    gameState !== 'STAGE_CLEAR' &&
+    gameState !== 'WRECKED' &&
+    gameState !== 'GAMEOVER';
 
-  if (gameState !== 'PLAYING' && !canDemoDrive) {
-    updateContinuousAudio();
+  if (isMuted || (gameState !== 'PLAYING' && !canDemoDrive)) {
+    synth.rpmLoad = 0;
+    synth.wasBoosting = false;
+    if (synth.engineGain) {
+      synth.engineGain.gain.setTargetAtTime(0.0001, now, 0.04);
+    }
+    if (synth.sirenGain) {
+      synth.sirenGain.gain.setTargetAtTime(0.0001, now, 0.04);
+    }
     return;
   }
 
-  const now = audioCtx.currentTime;
   const isMoving = player && player.dir && (player.dir.x !== 0 || player.dir.y !== 0);
 
   // Smooth RPM load interpolation (0 = idle, 1 = cruise, 1.45 = NOS)
