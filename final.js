@@ -568,6 +568,124 @@
     r.progressScore = (r.lap - 1) + r.t + (r.finished ? 10 - (r.finishTime || 0) * 0.001 : 0);
   }
 
+  function resolveCarCollisions(dt) {
+    const racers = finalHeat.racers;
+    const MIN_DT = 0.017;   // longitudinal car length in track progress (t)
+    const MIN_LANE = 15;    // lateral car width in laneOffset pixels
+
+    for (let i = 0; i < racers.length; i++) {
+      const a = racers[i];
+      if (a.finished || a.inPit) continue;
+
+      for (let j = i + 1; j < racers.length; j++) {
+        const b = racers[j];
+        if (b.finished || b.inPit) continue;
+
+        // Shortest signed distance from a to b around the oval (-0.5 to +0.5)
+        let diffT = b.t - a.t;
+        if (diffT > 0.5) diffT -= 1;
+        if (diffT < -0.5) diffT += 1;
+
+        const absT = Math.abs(diffT);
+        const diffLane = b.laneOffset - a.laneOffset;
+        const absLane = Math.abs(diffLane);
+
+        if (absT < MIN_DT && absLane < MIN_LANE) {
+          const overlapT = MIN_DT - absT;
+          const overlapLane = MIN_LANE - absLane;
+
+          // Determine whether contact is mostly side-to-side or nose-to-tail
+          if (overlapLane / MIN_LANE < overlapT / MIN_DT) {
+            // Side-by-side rub: push cars apart laterally
+            const pushDir = diffLane >= 0 ? 1 : -1;
+            const push = overlapLane * 0.55;
+            a.laneOffset = Math.max(-24, Math.min(24, a.laneOffset - pushDir * push));
+            b.laneOffset = Math.max(-24, Math.min(24, b.laneOffset + pushDir * push));
+            a.targetLaneOffset = a.laneOffset;
+            b.targetLaneOffset = b.laneOffset;
+          } else {
+            // Nose-to-tail bump: separate along track & transfer momentum
+            const lead = diffT >= 0 ? b : a;
+            const trail = diffT >= 0 ? a : b;
+            const sep = overlapT * 0.55;
+
+            lead.t = (lead.t + sep) % 1;
+            trail.t = (trail.t - sep + 1) % 1;
+
+            if (trail.speed > lead.speed) {
+              const avg = (lead.speed + trail.speed) * 0.5;
+              lead.speed = Math.max(lead.speed, avg * 1.03); // bump-draft push
+              trail.speed = Math.min(trail.speed, avg * 0.96);
+            }
+          }
+
+          if (a.isPlayer || b.isPlayer) {
+            playCue(150, 0.06, 'sawtooth', 90, 0.08);
+          }
+        }
+      }
+    }
+  }
+  function resolveCarCollisions(dt) {
+    const racers = finalHeat.racers;
+    const MIN_DT = 0.017;   // longitudinal car length in track progress (t)
+    const MIN_LANE = 15;    // lateral car width in laneOffset pixels
+
+    for (let i = 0; i < racers.length; i++) {
+      const a = racers[i];
+      if (a.finished || a.inPit) continue;
+
+      for (let j = i + 1; j < racers.length; j++) {
+        const b = racers[j];
+        if (b.finished || b.inPit) continue;
+
+        // Shortest signed distance from a to b around the oval (-0.5 to +0.5)
+        let diffT = b.t - a.t;
+        if (diffT > 0.5) diffT -= 1;
+        if (diffT < -0.5) diffT += 1;
+
+        const absT = Math.abs(diffT);
+        const diffLane = b.laneOffset - a.laneOffset;
+        const absLane = Math.abs(diffLane);
+
+        if (absT < MIN_DT && absLane < MIN_LANE) {
+          const overlapT = MIN_DT - absT;
+          const overlapLane = MIN_LANE - absLane;
+
+          // Determine whether contact is mostly side-to-side or nose-to-tail
+          if (overlapLane / MIN_LANE < overlapT / MIN_DT) {
+            // Side-by-side rub: push cars apart laterally
+            const pushDir = diffLane >= 0 ? 1 : -1;
+            const push = overlapLane * 0.55;
+            a.laneOffset = Math.max(-24, Math.min(24, a.laneOffset - pushDir * push));
+            b.laneOffset = Math.max(-24, Math.min(24, b.laneOffset + pushDir * push));
+            a.targetLaneOffset = a.laneOffset;
+            b.targetLaneOffset = b.laneOffset;
+          } else {
+            // Nose-to-tail bump: separate along track & transfer momentum
+            const lead = diffT >= 0 ? b : a;
+            const trail = diffT >= 0 ? a : b;
+            const sep = overlapT * 0.55;
+
+            lead.t = (lead.t + sep) % 1;
+            trail.t = (trail.t - sep + 1) % 1;
+
+            if (trail.speed > lead.speed) {
+              const avg = (lead.speed + trail.speed) * 0.5;
+              lead.speed = Math.max(lead.speed, avg * 1.03); // bump-draft push
+              trail.speed = Math.min(trail.speed, avg * 0.96);
+            }
+          }
+
+          if (a.isPlayer || b.isPlayer) {
+            playCue(150, 0.06, 'sawtooth', 90, 0.08);
+          }
+        }
+      }
+    }
+  }
+
+
   function update(dt = 1 / 60) {
     if (!finalHeat.active) return;
 
