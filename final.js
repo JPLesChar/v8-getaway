@@ -701,6 +701,7 @@
         updateRacer(r, clampedDt);
       }
 
+      resolveCarCollisions(clampedDt);
       const ranked = [...finalHeat.racers].sort((a, b) => b.progressScore - a.progressScore);
       const player = finalHeat.racers.find((r) => r.isPlayer);
       const allDone = finalHeat.racers.every((r) => r.finished);
