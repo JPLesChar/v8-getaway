@@ -785,12 +785,27 @@
       if ((player && player.finished) || allDone) {
         finalHeat.podium = ranked.slice(0, 3);
         finalHeat.phase = 'PODIUM';
+        finalHeat.podiumTimer = 6.0;
         playVictoryFanfare();
+      }
+    } else if (finalHeat.phase === 'PODIUM') {
+      finalHeat.podiumTimer = Math.max(0, (finalHeat.podiumTimer || 0) - clampedDt);
+      if (finalHeat.podiumTimer <= 0) {
+        finalHeat.active = false;
+        finalHeat.phase = 'IDLE';
+        if (typeof stopNascarAudio === 'function') stopNascarAudio();
+        if (typeof startDemoMode === 'function') {
+          startDemoMode();
+        } else if (typeof demoAI !== 'undefined' && demoAI) {
+          demoAI.active = true;
+          if (typeof gameState !== 'undefined') gameState = 'START';
+        }
       }
     }
 
     updateNascarAudio();
   }
+
 
   function drawTrack(ctx, canvas) {
     ctx.save();
