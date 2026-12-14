@@ -899,42 +899,44 @@ function bindTouchBtn(id, dir) {
   });
 }
 
-function bindTouchBtn(id, dir) {
-  const btn = document.getElementById(id);
-  if (!btn) return;
-  btn.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-  });
+function canStartFromInput() {
+  const inDemo = typeof demoAI !== 'undefined' && demoAI && Boolean(demoAI.active);
+  return gameState === 'START' || gameState === 'GAMEOVER' || inDemo;
+}
 
-  function canStartFromInput() {
-    const inDemo = typeof demoAI !== 'undefined' && demoAI && Boolean(demoAI.active);
-    return gameState === 'START' || gameState === 'GAMEOVER' || inDemo;
-  }
-
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space') {
-      if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
-        document.activeElement.blur();
-      }
-      if (canStartFromInput()) {
-        e.preventDefault();
-        startNewGame();
-      }
-    }
-  });
-
-  window.addEventListener('pointerdown', (e) => {
-    if (e.target && e.target.closest && e.target.closest('button')) {
-      return;
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') {
+    if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+      document.activeElement.blur();
     }
     if (canStartFromInput()) {
-      initAudio();
+      e.preventDefault();
       startNewGame();
     }
-  });
-
+  }
 });
-}
+
+window.addEventListener('pointerdown', (e) => {
+  if (e.target && e.target.closest && e.target.closest('button')) {
+    return;
+  }
+  if (canStartFromInput()) {
+    initAudio();
+    startNewGame();
+  }
+});
+
+
+window.addEventListener('pointerdown', (e) => {
+  if (e.target && e.target.closest && e.target.closest('button')) {
+    return;
+  }
+  if (canStartFromInput()) {
+    initAudio();
+    startNewGame();
+  }
+});
+
 
 if (heatEl && heatEl.parentElement) {
   heatEl.parentElement.addEventListener('click', () => {
