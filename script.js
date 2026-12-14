@@ -1334,6 +1334,15 @@ function update() {
     return;
   }
 
+  if (gameState === 'READY') {
+    stateTimer--;
+    if (stateTimer <= 0) {
+      gameState = 'PLAYING';
+    }
+    updateContinuousAudio();
+    return;
+  }
+
   if (gameState === 'FINAL_HEAT' && window.finalHeat && window.finalHeat.state.active) {
     window.finalHeat.update(1 / 60);
     if (typeof updateContinuousAudio === 'function') {
