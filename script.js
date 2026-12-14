@@ -769,7 +769,15 @@ function steerPlayer(dir) {
 
 // Input Listeners (Keyboard, Touch Buttons, Swipe)
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM') {
+    toggleMute();
+    return;
+  }
+
   if (e.code === 'Space') {
+    if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+      document.activeElement.blur();
+    }
     const inDemo = typeof demoAI !== 'undefined' && demoAI.active;
     if (gameState === 'START' || gameState === 'GAMEOVER' || inDemo) {
       e.preventDefault();
@@ -778,18 +786,6 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  if (e.code === 'KeyM') {
-    toggleMute();
-    return;
-  }
-  if (e.code === 'Space') {
-    const inDemo = typeof demoAI !== 'undefined' && demoAI.active;
-    if (gameState === 'START' || gameState === 'GAMEOVER' || inDemo) {
-      e.preventDefault();
-      startNewGame();
-    }
-    return;
-  }
   if (e.code === 'ArrowUp' || e.code === 'KeyW') {
     e.preventDefault();
     steerPlayer(DIRS.UP);
@@ -807,7 +803,8 @@ window.addEventListener('keydown', (e) => {
 
 if (overlay) {
   overlay.addEventListener('click', () => {
-    if (gameState === 'START' || gameState === 'GAMEOVER') {
+    const inDemo = typeof demoAI !== 'undefined' && demoAI.active;
+    if (gameState === 'START' || gameState === 'GAMEOVER' || inDemo) {
       startNewGame();
     }
   });
