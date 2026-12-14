@@ -54,7 +54,7 @@
       isPlayer: true,
       isVIP: false,
       color: '#38bdf8',
-      baseSpeed: 0.215
+      baseSpeed: 0.098
     });
 
     roster.push({
@@ -63,7 +63,7 @@
       isPlayer: false,
       isVIP: true,
       color: '#facc15',
-      baseSpeed: 0.205
+      baseSpeed: 0.092
     });
 
     const sourceGangsters =
@@ -77,7 +77,7 @@
           isPlayer: false,
           isVIP: false,
           color: g.color || (idx % 2 === 0 ? '#f87171' : '#c084fc'),
-          baseSpeed: 0.195 + (idx % 3) * 0.008
+          baseSpeed: 0.088 + (idx % 3) * 0.004
         });
       });
     } else {
@@ -89,7 +89,7 @@
           isPlayer: false,
           isVIP: false,
           color: colors[idx % colors.length],
-          baseSpeed: 0.195 + (idx % 3) * 0.008
+          baseSpeed: 0.088 + (idx % 3) * 0.004
         });
       });
     }
