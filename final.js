@@ -421,14 +421,59 @@
       ? window.__pressedKeys
       : {};
 
-    const left = !!(keys['ArrowLeft'] || keys['KeyA']);
-    const right = !!(keys['ArrowRight'] || keys['KeyD']);
-    const throttle = !!(keys['ArrowUp'] || keys['KeyW']);
-    const brake = !!(keys['ArrowDown'] || keys['KeyS']);
-    const pitRequest = !!(keys['KeyP'] || keys['ShiftLeft'] || keys['ShiftRight']);
+    const mob =
+      (typeof window.__mobileControls === 'object' && window.__mobileControls) ||
+      (typeof window.__touchControls === 'object' && window.__touchControls) ||
+      {};
+
+    const steerVal =
+      typeof window.__wheelSteer === 'number'
+        ? window.__wheelSteer
+        : typeof mob.steer === 'number'
+          ? mob.steer
+          : 0;
+
+    const left = !!(
+      keys['ArrowLeft'] ||
+      keys['KeyA'] ||
+      mob.left ||
+      window.__steerLeft ||
+      steerVal < -0.15
+    );
+
+    const right = !!(
+      keys['ArrowRight'] ||
+      keys['KeyD'] ||
+      mob.right ||
+      window.__steerRight ||
+      steerVal > 0.15
+    );
+
+    const throttle = !!(
+      keys['ArrowUp'] ||
+      keys['KeyW'] ||
+      mob.throttle ||
+      window.__throttleActive
+    );
+
+    const brake = !!(
+      keys['ArrowDown'] ||
+      keys['KeyS'] ||
+      mob.brake ||
+      window.__brakeActive
+    );
+
+    const pitRequest = !!(
+      keys['KeyP'] ||
+      keys['ShiftLeft'] ||
+      keys['ShiftRight'] ||
+      mob.pitRequest ||
+      window.__pitRequest
+    );
 
     return { left, right, throttle, brake, pitRequest };
   }
+
 
   // Expose lightweight key listener so player nudges work even if main game uses its own key map
   if (typeof window !== 'undefined') {
