@@ -348,8 +348,11 @@ function updateContinuousAudio() {
   }
   if (audioCtx.state !== 'running') return;
 
-  if (gameState !== 'PLAYING') {
-    silenceContinuousLoops();
+  const isDemoActive = typeof demoAI !== 'undefined' && demoAI.active;
+  const canDemoDrive = isDemoActive && gameState !== 'STAGE_CLEAR' && gameState !== 'WRECKED' && gameState !== 'GAMEOVER';
+
+  if (gameState !== 'PLAYING' && !canDemoDrive) {
+    updateContinuousAudio();
     return;
   }
 
