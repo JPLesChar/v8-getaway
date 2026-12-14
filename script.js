@@ -701,6 +701,7 @@ function dispatchPoliceBackup(count = 1) {
 }
 
 function startNewGame() {
+  if (typeof demoAI !== 'undefined') demoAI.disable();
   initAudio();
   score = 0;
   heat = 1;
@@ -756,7 +757,28 @@ function tileCenterY(r) {
 function isOpposite(d1, d2) {
   return (d1.x !== 0 && d1.x === -d2.x) || (d1.y !== 0 && d1.y === -d2.y);
 }
+function isDemoActive() {
+  return typeof demoAI !== 'undefined' && demoAI && Boolean(demoAI.active);
+}
 
+function stopDemoAI() {
+  if (typeof demoAI !== 'undefined' && demoAI) {
+    if (typeof demoAI.disable === 'function') {
+      demoAI.disable();
+    }
+    demoAI.active = false;
+  }
+}
+
+function steerPlayer(dir) {
+  initAudio();
+  if (isDemoActive()) return;
+  if (gameState === 'START' || gameState === 'GAMEOVER') {
+    startNewGame();
+    return;
+  }
+  player.nextDir = dir;
+}
 function steerPlayer(dir) {
   initAudio();
   if (gameState === 'START' || gameState === 'GAMEOVER') {
@@ -772,13 +794,19 @@ window.addEventListener('keydown', (e) => {
     toggleMute();
     return;
   }
+
   if (e.code === 'Space') {
-    if (gameState === 'START' || gameState === 'GAMEOVER') {
+    if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+      document.activeElement.blur();
+    }
+    const inDemo = typeof demoAI !== 'undefined' && demoAI.active;
+    if (gameState === 'START' || gameState === 'GAMEOVER' || inDemo) {
       e.preventDefault();
       startNewGame();
     }
     return;
   }
+
   if (e.code === 'ArrowUp' || e.code === 'KeyW') {
     e.preventDefault();
     steerPlayer(DIRS.UP);
@@ -796,7 +824,8 @@ window.addEventListener('keydown', (e) => {
 
 if (overlay) {
   overlay.addEventListener('click', () => {
-    if (gameState === 'START' || gameState === 'GAMEOVER') {
+    const inDemo = typeof demoAI !== 'undefined' && demoAI.active;
+    if (gameState === 'START' || gameState === 'GAMEOVER' || inDemo) {
       startNewGame();
     }
   });
@@ -812,6 +841,33 @@ function bindTouchBtn(id, dir) {
     e.preventDefault();
     initAudio();
     steerPlayer(dir);
+    function canStartFromInput() {
+      const inDemo = typeof demoAI !== 'undefined' && demoAI && Boolean(demoAI.active);
+      return gameState === 'START' || gameState === 'GAMEOVER' || inDemo;
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+          document.activeElement.blur();
+        }
+        if (canStartFromInput()) {
+          e.preventDefault();
+          startNewGame();
+        }
+      }
+    });
+
+    window.addEventListener('pointerdown', (e) => {
+      if (e.target && e.target.closest && e.target.closest('button')) {
+        return;
+      }
+      if (canStartFromInput()) {
+        initAudio();
+        startNewGame();
+      }
+    });
+
   });
 }
 
@@ -858,6 +914,10 @@ canvas.addEventListener('touchend', (e) => {
 
 // Player Movement & Pickup Logic (Wide 11px snap window for 34px mobile tiles)
 function updatePlayer() {
+  if (typeof demoAI !== 'undefined' && demoAI.active) {
+    demoAI.update();
+  }
+
   const col = Math.floor(player.x / TILE);
   const row = Math.floor(player.y / TILE);
   const cx = tileCenterX(col);
@@ -937,38 +997,38 @@ function updatePlayer() {
       addScore(150, player.x, player.y - 12, '#38bdf8');
       dispatchPoliceBackup(2);
     }
-
-    const progress = lootCollected / Math.max(1, totalLoot);
-    if (!bonusItem.active && (
-      (progress >= 0.15 && bonusItem.spawnCount === 0) ||
-      (progress >= 0.45 && bonusItem.spawnCount === 1) ||
-      (progress >= 0.75 && bonusItem.spawnCount === 2)
-    )) {
-      spawnBonusDrop();
-    }
-
-    if (bonusItem.active && Math.hypot(player.x - bonusItem.x, player.y - bonusItem.y) < 20) {
-      const kind = bonusItem.kind;
-      bonusItem.active = false;
-      if (kind === 'civilian') {
-        addScore(500, bonusItem.x, bonusItem.y - 12, '#4ade80');
-        addPopup('VIP SAVED!', bonusItem.x, bonusItem.y - 28, '#4ade80');
-        playTone(480, 0.2, 'square', 960, 0.11);
-      } else if (kind === 'extraLife') {
-        addExtraCar(bonusItem.x, bonusItem.y - 16);
-      } else {
-        addScore(300 * Math.min(heat, 5), bonusItem.x, bonusItem.y - 12, '#ffbe0b');
-        playTone(440, 0.25, 'square', 1180, 0.11);
-      }
-    }
-
-    if (lootCollected >= totalLoot) {
-      gameState = 'STAGE_CLEAR';
-      stateTimer = 100;
-      addPopup(`HEAT ${heat} CLEARED!`, canvas.width / 2, canvas.height / 2, '#00f5d4');
-      playTone(330, 0.45, 'square', 990, 0.12);
-    }
   }
+}
+
+const progress = lootCollected / Math.max(1, totalLoot);
+if (!bonusItem.active && (
+  (progress >= 0.15 && bonusItem.spawnCount === 0) ||
+  (progress >= 0.45 && bonusItem.spawnCount === 1) ||
+  (progress >= 0.75 && bonusItem.spawnCount === 2)
+)) {
+  spawnBonusDrop();
+}
+
+if (bonusItem.active && Math.hypot(player.x - bonusItem.x, player.y - bonusItem.y) < 20) {
+  const kind = bonusItem.kind;
+  bonusItem.active = false;
+  if (kind === 'civilian') {
+    addScore(500, bonusItem.x, bonusItem.y - 12, '#4ade80');
+    addPopup('VIP SAVED!', bonusItem.x, bonusItem.y - 28, '#4ade80');
+    playTone(480, 0.2, 'square', 960, 0.11);
+  } else if (kind === 'extraLife') {
+    addExtraCar(bonusItem.x, bonusItem.y - 16);
+  } else {
+    addScore(300 * Math.min(heat, 5), bonusItem.x, bonusItem.y - 12, '#ffbe0b');
+    playTone(440, 0.25, 'square', 1180, 0.11);
+  }
+}
+
+if (lootCollected >= totalLoot) {
+  gameState = 'STAGE_CLEAR';
+  stateTimer = 100;
+  addPopup(`HEAT ${heat} CLEARED!`, canvas.width / 2, canvas.height / 2, '#00f5d4');
+  playTone(330, 0.45, 'square', 990, 0.12);
 }
 
 // One-per-heat Gas Station Refuel Check
@@ -1688,8 +1748,21 @@ function loop() {
   rafId = requestAnimationFrame(loop);
 }
 
+function startDemoOnLoad() {
+  if (typeof demoAI === 'undefined' || !demoAI) return;
+  if (typeof demoAI.enable === 'function') {
+    demoAI.enable();
+  } else {
+    demoAI.active = true;
+    if (typeof demoAI.reset === 'function') {
+      demoAI.reset();
+    }
+  }
+}
+
 buildMap();
 updateHUD();
+startDemoOnLoad();
 if (rafId !== null) cancelAnimationFrame(rafId);
 lastFrameTime = performance.now();
 rafId = requestAnimationFrame(loop);
