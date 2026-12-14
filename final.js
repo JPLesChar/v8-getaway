@@ -473,26 +473,30 @@
         }
       }
     } else if (r.isPlayer) {
-      // Semi-autopilot baseline + player lane & throttle nudges
+      // Crisp final-lap handling: hold your chosen line, match late-lap pace, and accelerate snappily
       const { left, right, throttle, brake } = readPlayerControls();
-      if (left) r.targetLaneOffset = Math.max(-24, r.targetLaneOffset - 52 * dt);
-      if (right) r.targetLaneOffset = Math.min(24, r.targetLaneOffset + 52 * dt);
+      if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 64 * dt);
+      if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 64 * dt);
       if (!left && !right) {
-        // Gentle centering pull toward racing groove
-        r.targetLaneOffset += (0 - r.targetLaneOffset) * Math.min(1, dt * 1.4);
+        // Gentle settle only when very close to the center groove so lines stay planted
+        if (Math.abs(r.targetLaneOffset) < 6) {
+          r.targetLaneOffset += (0 - r.targetLaneOffset) * Math.min(1, dt * 1.0);
+        }
       }
 
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 7);
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.5);
 
       let speedMult = 1.0;
       if (throttle) speedMult += 0.16;
       if (brake) speedMult -= 0.18;
+      if (r.lap === LAPS_TOTAL) speedMult += 0.06;
       if (r.boostTimer > 0) speedMult += 0.38;
-      if (r.fuel <= 0) speedMult *= 0.45;
+      if (r.fuel <= 0) speedMult *= 0.65;
 
       const desiredSpeed = r.baseSpeed * speedMult;
-      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 5);
+      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 7.5);
     } else {
+
       // Aggressive AI: hunt boost pads, pass blocked lanes, draft, and push late
       let desiredLane = Math.sin(finalHeat.elapsed * 1.9 + r.name.length) * 16;
       let bestPadDist = 0.22;
