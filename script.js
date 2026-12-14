@@ -856,6 +856,29 @@ if (overlay) {
     }
   });
 }
+window.__mobileControls = window.__mobileControls || {
+  left: false,
+  right: false,
+  throttle: false,
+  brake: false,
+  pitRequest: false,
+  steer: 0
+};
+
+function setMobileDirState(dir, pressed) {
+  const mob = window.__mobileControls;
+  if (dir === DIRS.LEFT) {
+    mob.left = pressed;
+    mob.steer = pressed ? -1 : (mob.right ? 1 : 0);
+  } else if (dir === DIRS.RIGHT) {
+    mob.right = pressed;
+    mob.steer = pressed ? 1 : (mob.left ? -1 : 0);
+  } else if (dir === DIRS.UP) {
+    mob.throttle = pressed;
+  } else if (dir === DIRS.DOWN) {
+    mob.brake = pressed;
+  }
+}
 
 function bindTouchBtn(id, dir) {
   const btn = document.getElementById(id);
@@ -866,35 +889,51 @@ function bindTouchBtn(id, dir) {
   btn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     initAudio();
+    setMobileDirState(dir, true);
     steerPlayer(dir);
-    function canStartFromInput() {
-      const inDemo = typeof demoAI !== 'undefined' && demoAI && Boolean(demoAI.active);
-      return gameState === 'START' || gameState === 'GAMEOVER' || inDemo;
-    }
-
-    window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space') {
-        if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
-          document.activeElement.blur();
-        }
-        if (canStartFromInput()) {
-          e.preventDefault();
-          startNewGame();
-        }
-      }
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((evtName) => {
+    btn.addEventListener(evtName, () => {
+      setMobileDirState(dir, false);
     });
+  });
+}
 
-    window.addEventListener('pointerdown', (e) => {
-      if (e.target && e.target.closest && e.target.closest('button')) {
-        return;
+function bindTouchBtn(id, dir) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
+
+  function canStartFromInput() {
+    const inDemo = typeof demoAI !== 'undefined' && demoAI && Boolean(demoAI.active);
+    return gameState === 'START' || gameState === 'GAMEOVER' || inDemo;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+        document.activeElement.blur();
       }
       if (canStartFromInput()) {
-        initAudio();
+        e.preventDefault();
         startNewGame();
       }
-    });
-
+    }
   });
+
+  window.addEventListener('pointerdown', (e) => {
+    if (e.target && e.target.closest && e.target.closest('button')) {
+      return;
+    }
+    if (canStartFromInput()) {
+      initAudio();
+      startNewGame();
+    }
+  });
+
+});
 }
 
 if (heatEl && heatEl.parentElement) {
