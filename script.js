@@ -735,6 +735,17 @@ function startNewGame() {
 
 function startNextHeat() {
   heat++;
+
+  if (heat >= 4 && window.finalHeat && typeof window.finalHeat.start === 'function') {
+    gameState = 'FINAL_HEAT';
+    window.finalHeat.start();
+    if (typeof updateContinuousAudio === 'function') {
+      updateContinuousAudio();
+    }
+    playTone(330, 0.22, 'square', 660);
+    return;
+  }
+
   bonusItem.active = false;
   bonusItem.spawnCount = 0;
   buildMap();
@@ -1314,21 +1325,20 @@ function update() {
   });
   skidMarks = skidMarks.filter((s) => s.alpha > 0);
 
-  if (gameState === 'READY') {
-    stateTimer--;
-    if (stateTimer <= 0) {
-      gameState = 'PLAYING';
-    }
-    updateContinuousAudio();
-    return;
-  }
-
   if (gameState === 'STAGE_CLEAR') {
     stateTimer--;
     if (stateTimer <= 0) {
       startNextHeat();
     }
     updateContinuousAudio();
+    return;
+  }
+
+  if (gameState === 'FINAL_HEAT' && window.finalHeat && window.finalHeat.state.active) {
+    window.finalHeat.update(1 / 60);
+    if (typeof updateContinuousAudio === 'function') {
+      updateContinuousAudio();
+    }
     return;
   }
 
@@ -1709,6 +1719,11 @@ function drawPoliceAlly(cop) {
 }
 
 function draw() {
+  if (gameState === 'FINAL_HEAT' && window.finalHeat && window.finalHeat.state.active) {
+    window.finalHeat.draw(ctx, canvas);
+    return;
+  }
+
   drawMap();
 
   skidMarks.forEach((s) => {
