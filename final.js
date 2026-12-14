@@ -63,7 +63,7 @@
       isPlayer: false,
       isVIP: true,
       color: '#facc15',
-      baseSpeed: 0.097
+      baseSpeed: 0.107
     });
 
     const sourceGangsters =
@@ -77,7 +77,7 @@
           isPlayer: false,
           isVIP: false,
           color: g.color || (idx % 2 === 0 ? '#f87171' : '#c084fc'),
-          baseSpeed: 0.096 + (idx % 3) * 0.0015
+          baseSpeed: 0.106 + (idx % 3) * 0.0025
         });
       });
     } else {
@@ -89,13 +89,14 @@
           isPlayer: false,
           isVIP: false,
           color: colors[idx % colors.length],
-          baseSpeed: 0.096 + (idx % 3) * 0.0015
+          baseSpeed: 0.106 + (idx % 3) * 0.0025
         });
       });
     }
 
     return roster;
   }
+
   function createBoosters() {
     return [
       { id: 'b1', t: 0.16, lane: -18, cooldown: 0 },
@@ -492,26 +493,51 @@
       const desiredSpeed = r.baseSpeed * speedMult;
       r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 5);
     } else {
-      // AI / Running VIP semi-autopilot behavior: steer toward nearby active boost pads
-      let desiredLane = r.isVIP ? -6 : Math.sin(finalHeat.elapsed * 1.5 + r.name.length) * 14;
-      let bestPadDist = 0.16;
+      // Aggressive AI: hunt boost pads, pass blocked lanes, draft, and push late
+      let desiredLane = Math.sin(finalHeat.elapsed * 1.9 + r.name.length) * 16;
+      let bestPadDist = 0.22;
 
       for (const b of finalHeat.boosters) {
         if (b.cooldown > 0) continue;
         let ahead = b.t - r.t;
         if (ahead < 0) ahead += 1;
-        if (ahead > 0.005 && ahead < bestPadDist) {
+        if (ahead > 0.004 && ahead < bestPadDist) {
           bestPadDist = ahead;
           desiredLane = b.lane;
         }
       }
 
-      r.targetLaneOffset = desiredLane;
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6.5);
+      // Check for traffic ahead: draft at medium range, dart around to pass up close
+      let drafting = false;
+      for (const other of finalHeat.racers) {
+        if (other === r || other.finished || other.inPit) continue;
+        let ahead = other.t - r.t;
+        if (ahead < 0) ahead += 1;
+        const laneGap = Math.abs(other.laneOffset - r.laneOffset);
 
-      // Competitive pace: match player boost power + periodic push-to-pass surges
-      const pushSurge = Math.sin(finalHeat.elapsed * 2.1 + r.name.length * 1.7) > 0.35 ? 0.12 : 0;
-      let aiMult = 1.0 + pushSurge;
+        if (ahead > 0.005 && ahead < 0.045 && laneGap < 15) {
+          drafting = true;
+          if (ahead < 0.026 && other.speed <= r.speed * 1.02) {
+            // Pick open inside or outside passing lane
+            desiredLane = r.laneOffset >= 0 ? -20 : 20;
+          }
+        }
+      }
+
+      r.targetLaneOffset = Math.max(-23, Math.min(23, desiredLane));
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.0);
+
+      // Competitive pace: push-to-pass surges + slipstream + final-lap charge
+      const leader = finalHeat.racers.reduce(
+        (best, cur) => (cur.progressScore > best.progressScore ? cur : best),
+        r
+      );
+      const behindLeader = Math.max(0, leader.progressScore - r.progressScore);
+      const pushSurge = Math.sin(finalHeat.elapsed * 2.4 + r.name.length * 1.7) > 0.15 ? 0.08 : 0;
+
+      let aiMult = 1.0 + pushSurge + Math.min(0.10, behindLeader * 0.25);
+      if (drafting) aiMult += 0.06;
+      if (r.lap === LAPS_TOTAL) aiMult += 0.06;
       if (r.boostTimer > 0) aiMult += 0.38;
       if (r.fuel <= 0) aiMult *= 0.48;
       if (r.lap === LAPS_TOTAL && !r.hasPitted && r.t > 0.88) {
@@ -519,8 +545,9 @@
       }
 
       const desiredSpeed = r.baseSpeed * aiMult;
-      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 5.0);
+      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 6.5);
     }
+
 
     if (r.boostTimer > 0) {
       r.boostTimer = Math.max(0, r.boostTimer - dt);
