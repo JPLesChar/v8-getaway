@@ -800,6 +800,12 @@
           demoAI.active = true;
           if (typeof gameState !== 'undefined') gameState = 'START';
         }
+        const ov = document.getElementById('overlay');
+        const ovTitle = document.getElementById('overlay-title');
+        const ovSub = document.getElementById('overlay-sub');
+        if (ovTitle) ovTitle.textContent = 'FINAL HEAT COMPLETE!';
+        if (ovSub) ovSub.textContent = 'PRESS SPACE OR TAP TO PLAY AGAIN';
+        if (ov) ov.classList.remove('hidden');
       }
     }
 
