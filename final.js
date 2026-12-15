@@ -54,7 +54,7 @@
       isPlayer: true,
       isVIP: false,
       color: '#38bdf8',
-      baseSpeed: 0.098
+      baseSpeed: 0.1055
     });
 
     roster.push({
@@ -63,7 +63,7 @@
       isPlayer: false,
       isVIP: true,
       color: '#facc15',
-      baseSpeed: 0.107
+      baseSpeed: 0.1065
     });
 
     const sourceGangsters =
@@ -77,7 +77,7 @@
           isPlayer: false,
           isVIP: false,
           color: g.color || (idx % 2 === 0 ? '#f87171' : '#c084fc'),
-          baseSpeed: 0.106 + (idx % 3) * 0.0025
+          baseSpeed: 0.1035 + (idx % 3) * 0.0015
         });
       });
     } else {
@@ -89,7 +89,7 @@
           isPlayer: false,
           isVIP: false,
           color: colors[idx % colors.length],
-          baseSpeed: 0.106 + (idx % 3) * 0.0025
+          baseSpeed: 0.1035 + (idx % 3) * 0.0015
         });
       });
     }
@@ -365,57 +365,61 @@
     const now = ctx.currentTime;
     const muted = typeof isMuted !== 'undefined' && isMuted;
 
-    if (!finalHeat.active || muted || finalHeat.phase !== 'RACING') {
-      nascarAudio.masterGain.gain.setTargetAtTime(0.0001, now, 0.08);
+    if (!finalHeat.active || muted) {
+      nascarAudio.masterGain.gain.setTargetAtTime(0.0001, now, 0.15);
       return;
     }
 
     const player = finalHeat.racers.find((r) => r.isPlayer);
     if (!player) return;
 
-    const controls = readPlayerControls();
-    const speedRatio = Math.max(0.25, player.speed / Math.max(0.01, player.baseSpeed));
+    const isRacing = finalHeat.phase === 'RACING';
+    const speedRatio = Math.max(0.35, player.speed / Math.max(0.01, player.baseSpeed));
 
-    let baseHz = 68 + speedRatio * 46;
-    if (player.inPit) {
-      baseHz = 54 + Math.sin(finalHeat.elapsed * 38) * 4;
+    if (isRacing && player.inPit) {
       triggerPitWrench();
-    } else {
-      if (controls.throttle) baseHz += 12;
-      if (controls.brake) baseHz -= 14;
-      if (player.boostTimer > 0) baseHz += 24;
     }
 
     let packProximity = 0;
+    let avgPackSpeed = 0;
+    let activeRivals = 0;
     for (const r of finalHeat.racers) {
       if (r.isPlayer || r.finished) continue;
+      activeRivals++;
+      avgPackSpeed += r.speed / Math.max(0.01, r.baseSpeed);
       let dtLap = Math.abs(r.t - player.t);
       if (dtLap > 0.5) dtLap = 1 - dtLap;
-      if (dtLap < 0.08) {
-        packProximity = Math.max(packProximity, 1 - dtLap / 0.08);
-        if (dtLap < 0.022 && Math.abs(r.speed - player.speed) > 0.004) {
+      if (dtLap < 0.12) {
+        packProximity = Math.max(packProximity, 1 - dtLap / 0.12);
+        if (isRacing && dtLap < 0.025 && Math.abs(r.speed - player.speed) > 0.003) {
           triggerDopplerFlyby(Math.abs(r.speed - player.speed) * 40);
         }
       }
     }
 
-    nascarAudio.masterGain.gain.setTargetAtTime(0.85, now, 0.06);
-    nascarAudio.v8Osc1.frequency.setTargetAtTime(baseHz, now, 0.04);
-    nascarAudio.v8Osc2.frequency.setTargetAtTime(baseHz * 1.498, now, 0.04);
+    const packRatio = activeRivals > 0 ? avgPackSpeed / activeRivals : speedRatio;
+    // Continuous ambient pack drone in background (keeps rolling during podium cooldown too)
+    const packBaseHz = (isRacing ? 76 + packRatio * 34 : 64) + Math.sin(finalHeat.elapsed * 2.4) * 3.5;
+    const bgMasterVol = isRacing ? 0.42 + packProximity * 0.16 : 0.22;
+
+    nascarAudio.masterGain.gain.setTargetAtTime(bgMasterVol, now, 0.12);
+    nascarAudio.v8Osc1.frequency.setTargetAtTime(packBaseHz, now, 0.08);
+    nascarAudio.v8Osc2.frequency.setTargetAtTime(packBaseHz * 1.498, now, 0.08);
     nascarAudio.packOsc.frequency.setTargetAtTime(
-      baseHz * 1.12 + Math.sin(finalHeat.elapsed * 3.1) * 5,
+      packBaseHz * 1.18 + Math.cos(finalHeat.elapsed * 3.7) * 5.5,
       now,
-      0.08
+      0.1
     );
 
-    const cutoff = 280 + speedRatio * 240 + (player.boostTimer > 0 ? 220 : 0) + packProximity * 140;
-    nascarAudio.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.05);
+    const cutoff = 260 + packRatio * 180 + packProximity * 160;
+    nascarAudio.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.08);
 
-    const windFreq = 520 + speedRatio * 420 + packProximity * 260;
-    const windVol = 0.04 + speedRatio * 0.045 + packProximity * 0.05;
-    nascarAudio.windFilter.frequency.setTargetAtTime(windFreq, now, 0.06);
-    nascarAudio.windGain.gain.setTargetAtTime(windVol, now, 0.06);
+    const windFreq = 480 + speedRatio * 380 + packProximity * 240;
+    const windVol = (isRacing ? 0.035 : 0.015) + speedRatio * 0.035 + packProximity * 0.04;
+    nascarAudio.windFilter.frequency.setTargetAtTime(windFreq, now, 0.08);
+    nascarAudio.windGain.gain.setTargetAtTime(windVol, now, 0.08);
   }
+
   function readPlayerControls() {
     const keys = typeof window.__pressedKeys === 'object' && window.__pressedKeys
       ? window.__pressedKeys
@@ -800,6 +804,12 @@
           demoAI.active = true;
           if (typeof gameState !== 'undefined') gameState = 'START';
         }
+        const ov = document.getElementById('overlay');
+        const ovTitle = document.getElementById('overlay-title');
+        const ovSub = document.getElementById('overlay-sub');
+        if (ovTitle) ovTitle.textContent = 'FINAL HEAT COMPLETE!';
+        if (ovSub) ovSub.textContent = 'PRESS SPACE OR TAP TO PLAY AGAIN';
+        if (ov) ov.classList.remove('hidden');
       }
     }
 

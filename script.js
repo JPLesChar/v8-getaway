@@ -357,7 +357,14 @@ function updateContinuousAudio() {
     gameState !== 'WRECKED' &&
     gameState !== 'GAMEOVER';
 
-  if (isMuted || (gameState !== 'PLAYING' && !canDemoDrive)) {
+  const isFinalHeatRacing =
+    gameState === 'FINAL_HEAT' &&
+    window.finalHeat &&
+    window.finalHeat.state &&
+    window.finalHeat.state.active &&
+    window.finalHeat.state.phase === 'RACING';
+
+  if (isMuted || (gameState !== 'PLAYING' && !canDemoDrive && !isFinalHeatRacing)) {
     synth.rpmLoad = 0;
     synth.wasBoosting = false;
     if (synth.engineGain) {
@@ -366,23 +373,42 @@ function updateContinuousAudio() {
     if (synth.sirenGain) {
       synth.sirenGain.gain.setTargetAtTime(0.0001, now, 0.04);
     }
+    if (synth.intakeGain) {
+      synth.intakeGain.gain.setTargetAtTime(0.0001, now, 0.04);
+    }
+    if (synth.exhaustGain) {
+      synth.exhaustGain.gain.setTargetAtTime(0.0001, now, 0.04);
+    }
     return;
   }
 
-  const isMoving = player && player.dir && (player.dir.x !== 0 || player.dir.y !== 0);
+  let targetLoad = 0.0;
+  if (isFinalHeatRacing) {
+    // Map Heat 4 speed & boost from idle (~950 RPM) up to 6,000 RPM (100 Hz V8 firing rate)
+    const fhState = window.finalHeat.state;
+    const fhPlayer = fhState.racers && fhState.racers.find((r) => r.isPlayer);
+    const speedRatio = fhPlayer
+      ? Math.max(0, Math.min(1.6, fhPlayer.speed / Math.max(0.01, fhPlayer.baseSpeed)))
+      : 1.0;
+    const boostBonus = fhPlayer && fhPlayer.boostTimer > 0 ? 0.65 : 0;
+    const pitPenalty = fhPlayer && fhPlayer.inPit ? 0.25 : 1.0;
+    // load = 4.85 -> 32 + 4.85 * 14 = 100 Hz (6,000 RPM V8 fundamental)
+    targetLoad = Math.min(4.85, (speedRatio * 3.15 + boostBonus) * pitPenalty);
+  } else {
+    const isMoving = player && player.dir && (player.dir.x !== 0 || player.dir.y !== 0);
+    targetLoad = nosTimer > 0 ? 1.45 : (isMoving ? 1.0 : 0.0);
+  }
 
-  // Smooth RPM load interpolation (0 = idle, 1 = cruise, 1.45 = NOS)
-  const targetLoad = nosTimer > 0 ? 1.45 : (isMoving ? 1.0 : 0.0);
-  const spoolRate = targetLoad > synth.rpmLoad ? 0.065 : 0.045;
+  const spoolRate = targetLoad > synth.rpmLoad ? 0.075 : 0.05;
   synth.rpmLoad = synth.rpmLoad + (targetLoad - synth.rpmLoad) * spoolRate;
   const load = synth.rpmLoad;
 
-  // Smooth big-block pitch sweep: 32 Hz idle -> 46 Hz cruise -> ~52 Hz NOS
+  // Smooth big-block pitch sweep: 32 Hz idle -> 46 Hz cruise -> 100 Hz (6,000 RPM in Heat 4)
   const basePitch = 32 + load * 14;
 
   // Slow, gentle big-block camshaft wobble (fades smoothly as RPM climbs)
   const camPhase = animTick * 0.14;
-  const lopeScale = Math.max(0.45, 1.0 - load * 0.45);
+  const lopeScale = Math.max(0.25, 1.0 - load * 0.45);
   const camLope = (Math.sin(camPhase) + 0.5 * Math.sin(camPhase * 2)) * (2.1 * lopeScale);
   const targetFreq = Math.max(26, basePitch + camLope);
 
@@ -391,30 +417,34 @@ function updateContinuousAudio() {
     synth.subOsc.frequency.setTargetAtTime(targetFreq, now, 0.03);
   }
 
-  // Sweep low-pass filter open with RPM: 105 Hz idle -> 135 Hz cruise -> ~150 Hz NOS
-  const targetCutoff = 105 + load * 30;
+  // Open low-pass filter up to 340 Hz at 6,000 RPM so upper V8 harmonics cut through
+  const targetCutoff = Math.min(340, 105 + load * 48);
   synth.engineFilter.frequency.setTargetAtTime(targetCutoff, now, 0.035);
 
-  // Gentle sub-bass pulse synced to the slow wobble, fading out as RPM builds
+  // Boost hero V8 presence in Heat 4 so it sits clearly on top of the NASCAR pack bed
   const idleFactor = Math.max(0, 1 - load * 1.4);
   const lopePump = idleFactor * Math.max(0, Math.sin(camPhase)) * 0.018;
-  const targetGain = 0.12 + Math.min(0.05, load * 0.025) + lopePump;
+  const targetGain = isFinalHeatRacing
+    ? 0.22 + Math.min(0.10, load * 0.02)
+    : 0.12 + Math.min(0.05, load * 0.025) + lopePump;
   synth.engineGain.gain.setTargetAtTime(targetGain, now, 0.035);
 
-  // Sweep air intake & turbo whistle from a light idle hiss up to a high-speed whistle
+  // Sweep air intake & turbo whistle up to 6,000 RPM
   if (synth.intakeFilter && synth.intakeGain) {
-    const clampedLoad = Math.min(1.45, Math.max(0, load));
-    const intakeFreq = 1550 + clampedLoad * 2000;
-    const intakeVol = 0.0035 + Math.pow(clampedLoad, 1.5) * 0.011;
+    const clampedLoad = Math.min(4.85, Math.max(0, load));
+    const intakeFreq = Math.min(4800, 1550 + clampedLoad * 750);
+    const intakeVol = 0.0035 + Math.min(0.028, Math.pow(clampedLoad, 1.2) * 0.0045);
     synth.intakeFilter.frequency.setTargetAtTime(intakeFreq, now, 0.04);
     synth.intakeGain.gain.setTargetAtTime(intakeVol, now, 0.04);
   }
 
-  // Sweep dual exhaust pipe rasp with RPM + NOS lift-off backfire pop
+  // Sweep dual exhaust pipe rasp up to 6,000 RPM
   if (synth.exhaustFilter && synth.exhaustGain) {
-    const exhaustFreq = 260 + load * 150;
+    const exhaustFreq = Math.min(950, 260 + load * 140);
     const idleChug = idleFactor * Math.max(0, Math.sin(camPhase)) * 0.035;
-    const exhaustVol = 0.055 + Math.min(0.11, load * 0.055) + idleChug;
+    const exhaustVol = isFinalHeatRacing
+      ? 0.14 + Math.min(0.14, load * 0.03)
+      : 0.055 + Math.min(0.11, load * 0.055) + idleChug;
 
     synth.exhaustFilter.frequency.setTargetAtTime(exhaustFreq, now, 0.035);
     synth.exhaustGain.gain.setTargetAtTime(exhaustVol, now, 0.035);
@@ -426,6 +456,13 @@ function updateContinuousAudio() {
     setTimeout(playExhaustPop, 95);
   }
   synth.wasBoosting = nosTimer > 0;
+
+  if (isFinalHeatRacing) {
+    if (synth.sirenGain) {
+      synth.sirenGain.gain.setTargetAtTime(0.0001, now, 0.05);
+    }
+    return;
+  }
 
   let closestDistTiles = Infinity;
   for (let i = 0; i < gangsters.length; i++) {
