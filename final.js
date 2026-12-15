@@ -795,14 +795,13 @@
     } else if (finalHeat.phase === 'PODIUM') {
       finalHeat.podiumTimer = Math.max(0, (finalHeat.podiumTimer || 0) - clampedDt);
       if (finalHeat.podiumTimer <= 0) {
-        finalHeat.active = false;
+        cleanup();
         finalHeat.phase = 'IDLE';
-        if (typeof stopNascarAudio === 'function') stopNascarAudio();
+        if (typeof gameState !== 'undefined') gameState = 'START';
         if (typeof startDemoMode === 'function') {
           startDemoMode();
         } else if (typeof demoAI !== 'undefined' && demoAI) {
           demoAI.active = true;
-          if (typeof gameState !== 'undefined') gameState = 'START';
         }
         const ov = document.getElementById('overlay');
         const ovTitle = document.getElementById('overlay-title');
@@ -810,12 +809,14 @@
         if (ovTitle) ovTitle.textContent = 'FINAL HEAT COMPLETE!';
         if (ovSub) ovSub.textContent = 'PRESS SPACE OR TAP TO PLAY AGAIN';
         if (ov) ov.classList.remove('hidden');
+        return;
       }
     }
 
-    updateNascarAudio();
+    if (finalHeat.active) {
+      updateNascarAudio();
+    }
   }
-
 
   function drawTrack(ctx, canvas) {
     ctx.save();
