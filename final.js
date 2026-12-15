@@ -54,7 +54,7 @@
       isPlayer: true,
       isVIP: false,
       color: '#38bdf8',
-      baseSpeed: 0.215
+      baseSpeed: 0.098
     });
 
     roster.push({
@@ -63,7 +63,7 @@
       isPlayer: false,
       isVIP: true,
       color: '#facc15',
-      baseSpeed: 0.205
+      baseSpeed: 0.107
     });
 
     const sourceGangsters =
@@ -77,7 +77,7 @@
           isPlayer: false,
           isVIP: false,
           color: g.color || (idx % 2 === 0 ? '#f87171' : '#c084fc'),
-          baseSpeed: 0.195 + (idx % 3) * 0.008
+          baseSpeed: 0.106 + (idx % 3) * 0.0025
         });
       });
     } else {
@@ -89,7 +89,7 @@
           isPlayer: false,
           isVIP: false,
           color: colors[idx % colors.length],
-          baseSpeed: 0.195 + (idx % 3) * 0.008
+          baseSpeed: 0.106 + (idx % 3) * 0.0025
         });
       });
     }
@@ -116,6 +116,7 @@
       : buildGridRoster();
 
     finalHeat.active = true;
+    initNascarAudio();
     finalHeat.phase = 'RACING';
     finalHeat.elapsed = 0;
     finalHeat.podium = [];
@@ -126,7 +127,7 @@
     finalHeat.racers = roster.map((entry, i) => ({
       ...entry,
       t: (1 - i * 0.035 + 1) % 1,
-      lap: 1,
+      lap: i === 0 ? 1 : 0,
       laneOffset: (i % 3 - 1) * 18,
       targetLaneOffset: (i % 3 - 1) * 18,
       speed: entry.baseSpeed,
@@ -142,6 +143,9 @@
   }
 
   function cleanup() {
+    if (nascarAudio.ready && nascarAudio.ctx && nascarAudio.masterGain) {
+      nascarAudio.masterGain.gain.setTargetAtTime(0.0001, nascarAudio.ctx.currentTime, 0.05);
+    }
     finalHeat.active = false;
     finalHeat.phase = 'RACING';
     finalHeat.racers = [];
@@ -187,20 +191,289 @@
       setTimeout(() => playCue(n.f, n.d, 'triangle', n.f * 1.01, 0.14), n.delay);
     });
   }
+  // --- TV-Broadcast NASCAR Audio Synthesizer ---
+  const nascarAudio = {
+    ctx: null,
+    ready: false,
+    masterGain: null,
+    v8Osc1: null,
+    v8Osc2: null,
+    packOsc: null,
+    engineFilter: null,
+    engineGain: null,
+    windFilter: null,
+    windGain: null,
+    lastFlybyTime: 0,
+    lastWrenchTime: 0
+  };
 
+  function initNascarAudio() {
+    if (typeof isMuted !== 'undefined' && isMuted) return;
+
+    if (!nascarAudio.ctx) {
+      if (typeof audioCtx !== 'undefined' && audioCtx) {
+        nascarAudio.ctx = audioCtx;
+      } else {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        nascarAudio.ctx = new AudioCtx();
+      }
+    }
+
+    const ctx = nascarAudio.ctx;
+    if (ctx.state === 'suspended') {
+      ctx.resume();
+    }
+    if (nascarAudio.ready) return;
+
+    const masterGain = ctx.createGain();
+    masterGain.gain.value = 0.0001;
+    masterGain.connect(ctx.destination);
+
+    // Dual V8 cylinder banks + background pack drone
+    const v8Osc1 = ctx.createOscillator();
+    const v8Osc2 = ctx.createOscillator();
+    const packOsc = ctx.createOscillator();
+    v8Osc1.type = 'sawtooth';
+    v8Osc2.type = 'triangle';
+    packOsc.type = 'sawtooth';
+
+    v8Osc1.frequency.value = 78;
+    v8Osc2.frequency.value = 117;
+    packOsc.frequency.value = 92;
+
+    const engineFilter = ctx.createBiquadFilter();
+    engineFilter.type = 'lowpass';
+    engineFilter.frequency.value = 340;
+    engineFilter.Q.value = 2.4;
+
+    const engineGain = ctx.createGain();
+    engineGain.gain.value = 0.16;
+
+    v8Osc1.connect(engineFilter);
+    v8Osc2.connect(engineFilter);
+    packOsc.connect(engineFilter);
+    engineFilter.connect(engineGain);
+    engineGain.connect(masterGain);
+
+    v8Osc1.start();
+    v8Osc2.start();
+    packOsc.start();
+
+    // Aerodynamic draft & tire-on-asphalt wash
+    const bufferSize = ctx.sampleRate * 1.5;
+    const noiseBuf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (lastOut + 0.04 * white) / 1.04;
+      lastOut = data[i];
+      data[i] *= 2.8;
+    }
+
+    const windSrc = ctx.createBufferSource();
+    windSrc.buffer = noiseBuf;
+    windSrc.loop = true;
+
+    const windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'bandpass';
+    windFilter.frequency.value = 620;
+    windFilter.Q.value = 1.2;
+
+    const windGain = ctx.createGain();
+    windGain.gain.value = 0.06;
+
+    windSrc.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(masterGain);
+    windSrc.start();
+
+    nascarAudio.masterGain = masterGain;
+    nascarAudio.v8Osc1 = v8Osc1;
+    nascarAudio.v8Osc2 = v8Osc2;
+    nascarAudio.packOsc = packOsc;
+    nascarAudio.engineFilter = engineFilter;
+    nascarAudio.engineGain = engineGain;
+    nascarAudio.windFilter = windFilter;
+    nascarAudio.windGain = windGain;
+    nascarAudio.ready = true;
+  }
+
+  function triggerDopplerFlyby(relSpeed = 1) {
+    if (!nascarAudio.ready || (typeof isMuted !== 'undefined' && isMuted)) return;
+    const nowMs = performance.now();
+    if (nowMs - nascarAudio.lastFlybyTime < 650) return;
+    nascarAudio.lastFlybyTime = nowMs;
+
+    const ctx = nascarAudio.ctx;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = 'sawtooth';
+    const startFreq = 260 + Math.min(90, relSpeed * 60);
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(startFreq * 0.46, now + 0.48);
+
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(950, now);
+    filter.frequency.exponentialRampToValueAtTime(320, now + 0.48);
+    filter.Q.value = 2.0;
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.14);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.52);
+  }
+
+  function triggerPitWrench() {
+    if (!nascarAudio.ready || (typeof isMuted !== 'undefined' && isMuted)) return;
+    const nowMs = performance.now();
+    if (nowMs - nascarAudio.lastWrenchTime < 420) return;
+    nascarAudio.lastWrenchTime = nowMs;
+
+    const ctx = nascarAudio.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(1180, now);
+    osc.frequency.setValueAtTime(1320, now + 0.06);
+
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  function updateNascarAudio() {
+    if (!nascarAudio.ready || !nascarAudio.ctx) return;
+    const ctx = nascarAudio.ctx;
+    const now = ctx.currentTime;
+    const muted = typeof isMuted !== 'undefined' && isMuted;
+
+    if (!finalHeat.active || muted || finalHeat.phase !== 'RACING') {
+      nascarAudio.masterGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      return;
+    }
+
+    const player = finalHeat.racers.find((r) => r.isPlayer);
+    if (!player) return;
+
+    const controls = readPlayerControls();
+    const speedRatio = Math.max(0.25, player.speed / Math.max(0.01, player.baseSpeed));
+
+    let baseHz = 68 + speedRatio * 46;
+    if (player.inPit) {
+      baseHz = 54 + Math.sin(finalHeat.elapsed * 38) * 4;
+      triggerPitWrench();
+    } else {
+      if (controls.throttle) baseHz += 12;
+      if (controls.brake) baseHz -= 14;
+      if (player.boostTimer > 0) baseHz += 24;
+    }
+
+    let packProximity = 0;
+    for (const r of finalHeat.racers) {
+      if (r.isPlayer || r.finished) continue;
+      let dtLap = Math.abs(r.t - player.t);
+      if (dtLap > 0.5) dtLap = 1 - dtLap;
+      if (dtLap < 0.08) {
+        packProximity = Math.max(packProximity, 1 - dtLap / 0.08);
+        if (dtLap < 0.022 && Math.abs(r.speed - player.speed) > 0.004) {
+          triggerDopplerFlyby(Math.abs(r.speed - player.speed) * 40);
+        }
+      }
+    }
+
+    nascarAudio.masterGain.gain.setTargetAtTime(0.85, now, 0.06);
+    nascarAudio.v8Osc1.frequency.setTargetAtTime(baseHz, now, 0.04);
+    nascarAudio.v8Osc2.frequency.setTargetAtTime(baseHz * 1.498, now, 0.04);
+    nascarAudio.packOsc.frequency.setTargetAtTime(
+      baseHz * 1.12 + Math.sin(finalHeat.elapsed * 3.1) * 5,
+      now,
+      0.08
+    );
+
+    const cutoff = 280 + speedRatio * 240 + (player.boostTimer > 0 ? 220 : 0) + packProximity * 140;
+    nascarAudio.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.05);
+
+    const windFreq = 520 + speedRatio * 420 + packProximity * 260;
+    const windVol = 0.04 + speedRatio * 0.045 + packProximity * 0.05;
+    nascarAudio.windFilter.frequency.setTargetAtTime(windFreq, now, 0.06);
+    nascarAudio.windGain.gain.setTargetAtTime(windVol, now, 0.06);
+  }
   function readPlayerControls() {
     const keys = typeof window.__pressedKeys === 'object' && window.__pressedKeys
       ? window.__pressedKeys
       : {};
 
-    const left = !!(keys['ArrowLeft'] || keys['KeyA']);
-    const right = !!(keys['ArrowRight'] || keys['KeyD']);
-    const throttle = !!(keys['ArrowUp'] || keys['KeyW']);
-    const brake = !!(keys['ArrowDown'] || keys['KeyS']);
-    const pitRequest = !!(keys['KeyP'] || keys['ShiftLeft'] || keys['ShiftRight']);
+    const mob =
+      (typeof window.__mobileControls === 'object' && window.__mobileControls) ||
+      (typeof window.__touchControls === 'object' && window.__touchControls) ||
+      {};
+
+    const steerVal =
+      typeof window.__wheelSteer === 'number'
+        ? window.__wheelSteer
+        : typeof mob.steer === 'number'
+          ? mob.steer
+          : 0;
+
+    const left = !!(
+      keys['ArrowLeft'] ||
+      keys['KeyA'] ||
+      mob.left ||
+      window.__steerLeft ||
+      steerVal < -0.15
+    );
+
+    const right = !!(
+      keys['ArrowRight'] ||
+      keys['KeyD'] ||
+      mob.right ||
+      window.__steerRight ||
+      steerVal > 0.15
+    );
+
+    const throttle = !!(
+      keys['ArrowUp'] ||
+      keys['KeyW'] ||
+      mob.throttle ||
+      window.__throttleActive
+    );
+
+    const brake = !!(
+      keys['ArrowDown'] ||
+      keys['KeyS'] ||
+      mob.brake ||
+      window.__brakeActive
+    );
+
+    const pitRequest = !!(
+      keys['KeyP'] ||
+      keys['ShiftLeft'] ||
+      keys['ShiftRight'] ||
+      mob.pitRequest ||
+      window.__pitRequest
+    );
 
     return { left, right, throttle, brake, pitRequest };
   }
+
 
   // Expose lightweight key listener so player nudges work even if main game uses its own key map
   if (typeof window !== 'undefined') {
@@ -245,42 +518,85 @@
         }
       }
     } else if (r.isPlayer) {
-      // Semi-autopilot baseline + player lane & throttle nudges
+      // Crisp final-lap handling: hold your chosen line, match late-lap pace, and accelerate snappily
       const { left, right, throttle, brake } = readPlayerControls();
-      if (left) r.targetLaneOffset = Math.max(-24, r.targetLaneOffset - 52 * dt);
-      if (right) r.targetLaneOffset = Math.min(24, r.targetLaneOffset + 52 * dt);
+      if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 64 * dt);
+      if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 64 * dt);
       if (!left && !right) {
-        // Gentle centering pull toward racing groove
-        r.targetLaneOffset += (0 - r.targetLaneOffset) * Math.min(1, dt * 1.4);
+        // Gentle settle only when very close to the center groove so lines stay planted
+        if (Math.abs(r.targetLaneOffset) < 6) {
+          r.targetLaneOffset += (0 - r.targetLaneOffset) * Math.min(1, dt * 1.0);
+        }
       }
 
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 7);
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.5);
 
       let speedMult = 1.0;
       if (throttle) speedMult += 0.16;
       if (brake) speedMult -= 0.18;
+      if (r.lap === LAPS_TOTAL) speedMult += 0.06;
       if (r.boostTimer > 0) speedMult += 0.38;
-      if (r.fuel <= 0) speedMult *= 0.45;
+      if (r.fuel <= 0) speedMult *= 0.65;
 
       const desiredSpeed = r.baseSpeed * speedMult;
-      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 5);
+      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 7.5);
     } else {
-      // AI / Running VIP semi-autopilot behavior
-      const aiWobble = Math.sin(finalHeat.elapsed * 1.7 + r.name.length) * 16;
-      r.targetLaneOffset = r.isVIP ? -6 : aiWobble;
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 4.5);
 
-      let aiMult = 1.0;
-      if (r.boostTimer > 0) aiMult += 0.34;
+      // Aggressive AI: hunt boost pads, pass blocked lanes, draft, and push late
+      let desiredLane = Math.sin(finalHeat.elapsed * 1.9 + r.name.length) * 16;
+      let bestPadDist = 0.22;
+
+      for (const b of finalHeat.boosters) {
+        if (b.cooldown > 0) continue;
+        let ahead = b.t - r.t;
+        if (ahead < 0) ahead += 1;
+        if (ahead > 0.004 && ahead < bestPadDist) {
+          bestPadDist = ahead;
+          desiredLane = b.lane;
+        }
+      }
+
+      // Check for traffic ahead: draft at medium range, dart around to pass up close
+      let drafting = false;
+      for (const other of finalHeat.racers) {
+        if (other === r || other.finished || other.inPit) continue;
+        let ahead = other.t - r.t;
+        if (ahead < 0) ahead += 1;
+        const laneGap = Math.abs(other.laneOffset - r.laneOffset);
+
+        if (ahead > 0.005 && ahead < 0.045 && laneGap < 15) {
+          drafting = true;
+          if (ahead < 0.026 && other.speed <= r.speed * 1.02) {
+            // Pick open inside or outside passing lane
+            desiredLane = r.laneOffset >= 0 ? -20 : 20;
+          }
+        }
+      }
+
+      r.targetLaneOffset = Math.max(-23, Math.min(23, desiredLane));
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.0);
+
+      // Competitive pace: push-to-pass surges + slipstream + final-lap charge
+      const leader = finalHeat.racers.reduce(
+        (best, cur) => (cur.progressScore > best.progressScore ? cur : best),
+        r
+      );
+      const behindLeader = Math.max(0, leader.progressScore - r.progressScore);
+      const pushSurge = Math.sin(finalHeat.elapsed * 2.4 + r.name.length * 1.7) > 0.15 ? 0.08 : 0;
+
+      let aiMult = 1.0 + pushSurge + Math.min(0.10, behindLeader * 0.25);
+      if (drafting) aiMult += 0.06;
+      if (r.lap === LAPS_TOTAL) aiMult += 0.06;
+      if (r.boostTimer > 0) aiMult += 0.38;
       if (r.fuel <= 0) aiMult *= 0.48;
       if (r.lap === LAPS_TOTAL && !r.hasPitted && r.t > 0.88) {
-        // Mandatory pit penalty if AI skips pit window
         aiMult *= 0.65;
       }
 
       const desiredSpeed = r.baseSpeed * aiMult;
-      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 4.5);
+      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 6.5);
     }
+
 
     if (r.boostTimer > 0) {
       r.boostTimer = Math.max(0, r.boostTimer - dt);
@@ -328,6 +644,124 @@
     r.progressScore = (r.lap - 1) + r.t + (r.finished ? 10 - (r.finishTime || 0) * 0.001 : 0);
   }
 
+  function resolveCarCollisions(dt) {
+    const racers = finalHeat.racers;
+    const MIN_DT = 0.017;   // longitudinal car length in track progress (t)
+    const MIN_LANE = 15;    // lateral car width in laneOffset pixels
+
+    for (let i = 0; i < racers.length; i++) {
+      const a = racers[i];
+      if (a.finished || a.inPit) continue;
+
+      for (let j = i + 1; j < racers.length; j++) {
+        const b = racers[j];
+        if (b.finished || b.inPit) continue;
+
+        // Shortest signed distance from a to b around the oval (-0.5 to +0.5)
+        let diffT = b.t - a.t;
+        if (diffT > 0.5) diffT -= 1;
+        if (diffT < -0.5) diffT += 1;
+
+        const absT = Math.abs(diffT);
+        const diffLane = b.laneOffset - a.laneOffset;
+        const absLane = Math.abs(diffLane);
+
+        if (absT < MIN_DT && absLane < MIN_LANE) {
+          const overlapT = MIN_DT - absT;
+          const overlapLane = MIN_LANE - absLane;
+
+          // Determine whether contact is mostly side-to-side or nose-to-tail
+          if (overlapLane / MIN_LANE < overlapT / MIN_DT) {
+            // Side-by-side rub: push cars apart laterally
+            const pushDir = diffLane >= 0 ? 1 : -1;
+            const push = overlapLane * 0.55;
+            a.laneOffset = Math.max(-24, Math.min(24, a.laneOffset - pushDir * push));
+            b.laneOffset = Math.max(-24, Math.min(24, b.laneOffset + pushDir * push));
+            a.targetLaneOffset = a.laneOffset;
+            b.targetLaneOffset = b.laneOffset;
+          } else {
+            // Nose-to-tail bump: separate along track & transfer momentum
+            const lead = diffT >= 0 ? b : a;
+            const trail = diffT >= 0 ? a : b;
+            const sep = overlapT * 0.55;
+
+            lead.t = (lead.t + sep) % 1;
+            trail.t = (trail.t - sep + 1) % 1;
+
+            if (trail.speed > lead.speed) {
+              const avg = (lead.speed + trail.speed) * 0.5;
+              lead.speed = Math.max(lead.speed, avg * 1.03); // bump-draft push
+              trail.speed = Math.min(trail.speed, avg * 0.96);
+            }
+          }
+
+          if (a.isPlayer || b.isPlayer) {
+            playCue(150, 0.06, 'sawtooth', 90, 0.08);
+          }
+        }
+      }
+    }
+  }
+  function resolveCarCollisions(dt) {
+    const racers = finalHeat.racers;
+    const MIN_DT = 0.017;   // longitudinal car length in track progress (t)
+    const MIN_LANE = 15;    // lateral car width in laneOffset pixels
+
+    for (let i = 0; i < racers.length; i++) {
+      const a = racers[i];
+      if (a.finished || a.inPit) continue;
+
+      for (let j = i + 1; j < racers.length; j++) {
+        const b = racers[j];
+        if (b.finished || b.inPit) continue;
+
+        // Shortest signed distance from a to b around the oval (-0.5 to +0.5)
+        let diffT = b.t - a.t;
+        if (diffT > 0.5) diffT -= 1;
+        if (diffT < -0.5) diffT += 1;
+
+        const absT = Math.abs(diffT);
+        const diffLane = b.laneOffset - a.laneOffset;
+        const absLane = Math.abs(diffLane);
+
+        if (absT < MIN_DT && absLane < MIN_LANE) {
+          const overlapT = MIN_DT - absT;
+          const overlapLane = MIN_LANE - absLane;
+
+          // Determine whether contact is mostly side-to-side or nose-to-tail
+          if (overlapLane / MIN_LANE < overlapT / MIN_DT) {
+            // Side-by-side rub: push cars apart laterally
+            const pushDir = diffLane >= 0 ? 1 : -1;
+            const push = overlapLane * 0.55;
+            a.laneOffset = Math.max(-24, Math.min(24, a.laneOffset - pushDir * push));
+            b.laneOffset = Math.max(-24, Math.min(24, b.laneOffset + pushDir * push));
+            a.targetLaneOffset = a.laneOffset;
+            b.targetLaneOffset = b.laneOffset;
+          } else {
+            // Nose-to-tail bump: separate along track & transfer momentum
+            const lead = diffT >= 0 ? b : a;
+            const trail = diffT >= 0 ? a : b;
+            const sep = overlapT * 0.55;
+
+            lead.t = (lead.t + sep) % 1;
+            trail.t = (trail.t - sep + 1) % 1;
+
+            if (trail.speed > lead.speed) {
+              const avg = (lead.speed + trail.speed) * 0.5;
+              lead.speed = Math.max(lead.speed, avg * 1.03); // bump-draft push
+              trail.speed = Math.min(trail.speed, avg * 0.96);
+            }
+          }
+
+          if (a.isPlayer || b.isPlayer) {
+            playCue(150, 0.06, 'sawtooth', 90, 0.08);
+          }
+        }
+      }
+    }
+  }
+
+
   function update(dt = 1 / 60) {
     if (!finalHeat.active) return;
 
@@ -343,6 +777,7 @@
         updateRacer(r, clampedDt);
       }
 
+      resolveCarCollisions(clampedDt);
       const ranked = [...finalHeat.racers].sort((a, b) => b.progressScore - a.progressScore);
       const player = finalHeat.racers.find((r) => r.isPlayer);
       const allDone = finalHeat.racers.every((r) => r.finished);
@@ -350,10 +785,27 @@
       if ((player && player.finished) || allDone) {
         finalHeat.podium = ranked.slice(0, 3);
         finalHeat.phase = 'PODIUM';
+        finalHeat.podiumTimer = 6.0;
         playVictoryFanfare();
       }
+    } else if (finalHeat.phase === 'PODIUM') {
+      finalHeat.podiumTimer = Math.max(0, (finalHeat.podiumTimer || 0) - clampedDt);
+      if (finalHeat.podiumTimer <= 0) {
+        finalHeat.active = false;
+        finalHeat.phase = 'IDLE';
+        if (typeof stopNascarAudio === 'function') stopNascarAudio();
+        if (typeof startDemoMode === 'function') {
+          startDemoMode();
+        } else if (typeof demoAI !== 'undefined' && demoAI) {
+          demoAI.active = true;
+          if (typeof gameState !== 'undefined') gameState = 'START';
+        }
+      }
     }
+
+    updateNascarAudio();
   }
+
 
   function drawTrack(ctx, canvas) {
     ctx.save();
