@@ -380,6 +380,7 @@ function updateContinuousAudio() {
   // Smooth big-block pitch sweep: 32 Hz idle -> 46 Hz cruise -> ~52 Hz NOS
   const basePitch = 32 + load * 14;
 
+
   // Slow, gentle big-block camshaft wobble (fades smoothly as RPM climbs)
   const camPhase = animTick * 0.14;
   const lopeScale = Math.max(0.45, 1.0 - load * 0.45);
