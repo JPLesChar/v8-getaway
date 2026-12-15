@@ -771,6 +771,53 @@ function startNewGame() {
 }
 
 function startNextHeat() {
+  window.finishFinalHeatToDemo = function () {
+    if (window.finalHeat && typeof window.finalHeat.cleanup === 'function') {
+      window.finalHeat.cleanup();
+    }
+    heat = 1;
+    buildMap();
+    resetPositions();
+    updateHUD();
+    gameState = 'START';
+    if (typeof demoAI !== 'undefined' && demoAI) {
+      if (typeof demoAI.enable === 'function') {
+        demoAI.enable();
+      } else {
+        demoAI.active = true;
+      }
+    }
+    if (typeof updateContinuousAudio === 'function') {
+      updateContinuousAudio();
+    }
+    if (overlayTitle) overlayTitle.textContent = 'FINAL HEAT COMPLETE!';
+    if (overlaySub) overlaySub.textContent = 'PRESS SPACE OR TAP TO PLAY AGAIN';
+    if (overlay) overlay.classList.remove('hidden');
+  };
+  window.finishFinalHeatToDemo = function () {
+    if (window.finalHeat && typeof window.finalHeat.cleanup === 'function') {
+      window.finalHeat.cleanup();
+    }
+    heat = 1;
+    buildMap();
+    resetPositions();
+    updateHUD();
+    gameState = 'START';
+    if (typeof demoAI !== 'undefined' && demoAI) {
+      if (typeof demoAI.enable === 'function') {
+        demoAI.enable();
+      } else {
+        demoAI.active = true;
+      }
+    }
+    if (typeof updateContinuousAudio === 'function') {
+      updateContinuousAudio();
+    }
+    if (overlayTitle) overlayTitle.textContent = 'FINAL HEAT COMPLETE!';
+    if (overlaySub) overlaySub.textContent = 'PRESS SPACE OR TAP TO PLAY AGAIN';
+    if (overlay) overlay.classList.remove('hidden');
+  };
+
   heat++;
 
   if (heat >= 4 && window.finalHeat && typeof window.finalHeat.start === 'function') {

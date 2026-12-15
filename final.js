@@ -797,21 +797,13 @@
       if (finalHeat.podiumTimer <= 0) {
         cleanup();
         finalHeat.phase = 'IDLE';
-        if (typeof gameState !== 'undefined') gameState = 'START';
-        if (typeof startDemoMode === 'function') {
-          startDemoMode();
-        } else if (typeof demoAI !== 'undefined' && demoAI) {
-          demoAI.active = true;
+        if (typeof window.finishFinalHeatToDemo === 'function') {
+          window.finishFinalHeatToDemo();
         }
-        const ov = document.getElementById('overlay');
-        const ovTitle = document.getElementById('overlay-title');
-        const ovSub = document.getElementById('overlay-sub');
-        if (ovTitle) ovTitle.textContent = 'FINAL HEAT COMPLETE!';
-        if (ovSub) ovSub.textContent = 'PRESS SPACE OR TAP TO PLAY AGAIN';
-        if (ov) ov.classList.remove('hidden');
         return;
       }
     }
+
 
     if (finalHeat.active) {
       updateNascarAudio();
