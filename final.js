@@ -54,7 +54,7 @@
       isPlayer: true,
       isVIP: false,
       color: '#38bdf8',
-      baseSpeed: 0.1055
+      baseSpeed: 0.1025
     });
 
     roster.push({
@@ -63,7 +63,7 @@
       isPlayer: false,
       isVIP: true,
       color: '#facc15',
-      baseSpeed: 0.1065
+      baseSpeed: 0.1080
     });
 
     const sourceGangsters =
