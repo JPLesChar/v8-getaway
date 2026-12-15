@@ -54,7 +54,7 @@
       isPlayer: true,
       isVIP: false,
       color: '#38bdf8',
-      baseSpeed: 0.1025
+      baseSpeed: 0.1030
     });
 
     roster.push({
