@@ -1016,12 +1016,17 @@
       }
     }
 
+    if (r.pitCooldown > 0) r.pitCooldown = Math.max(0, r.pitCooldown - dt);
+
     const inPitZone = r.t >= 0.72 && r.t <= 0.86;
+    const playerSteeredToPit = r.isPlayer && inPitZone && r.laneOffset < -25;
     const wantsPit =
-      !r.hasPitted &&
-      r.lap >= 2 &&
+      (r.pitCooldown || 0) <= 0 &&
       inPitZone &&
-      (r.fuel < 52 || (r.isPlayer && readPlayerControls().pitRequest));
+      (
+        (!r.isPlayer && r.lap >= 2 && r.fuel < 52) ||
+        (r.isPlayer && (readPlayerControls().pitRequest || playerSteeredToPit) && r.fuel < 98)
+      );
 
     if (wantsPit || r.inPit) {
       r.inPit = true;
@@ -1033,22 +1038,30 @@
         r.speed = 0.03;
         r.pitTimer += dt;
         r.fuel = Math.min(100, r.fuel + (100 / PIT_DURATION) * dt);
-        if (r.pitTimer >= PIT_DURATION) {
+
+        const earlyExit = r.isPlayer && r.pitTimer > 0.35 && readPlayerControls().right;
+        if (r.pitTimer >= PIT_DURATION || r.fuel >= 100 || earlyExit) {
           r.hasPitted = true;
           r.inPit = false;
           r.pitTimer = 0;
-          r.fuel = 100;
-          r.targetLaneOffset = 0;
+          r.pitCooldown = 4;
+          if (!earlyExit) r.fuel = 100;
+          r.targetLaneOffset = -6;
           if (r.isPlayer) {
             playCue(587.33, 0.14, 'sine', 880, 0.13);
-            finalHeat.statusMessage = 'REFUELED • PUSH FOR THE CHECKERED FLAG!';
+            finalHeat.statusMessage = earlyExit
+              ? 'SPLASH & GO • BACK ON TRACK!'
+              : 'REFUELED • PUSH FOR THE CHECKERED FLAG!';
           }
         }
       }
+
     } else if (r.isPlayer) {
       // Crisp final-lap handling: hold your chosen line, match late-lap pace, and accelerate snappily
       const { left, right, throttle, brake } = readPlayerControls();
-      if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 64 * dt);
+      const minLeftOffset = (r.t >= 0.72 && r.t <= 0.86 && (r.pitCooldown || 0) <= 0) ? -34 : -23;
+      if (left) r.targetLaneOffset = Math.max(minLeftOffset, r.targetLaneOffset - 64 * dt);
+
       if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 64 * dt);
       if (!left && !right) {
         // Gentle settle only when very close to the center groove so lines stay planted
