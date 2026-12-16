@@ -665,12 +665,7 @@
     const packBaseHz =
       (isRacing ? 76 + activeRatio * 34 : 62 + activeRatio * 26) +
       Math.sin(finalHeat.elapsed * 2.4) * 3.5;
-    const bgMasterVol = isRacing
-      ? 0.42 + packProximity * 0.16
-      : isWarmup
-        ? 0.34 + (controls.throttle ? 0.08 : 0) + packProximity * 0.08
-        : 0.2;
-
+    const bgMasterVol = isRacing ? 0.42 + packProximity * 0.16 : 0.0001;
     nascarAudio.masterGain.gain.setTargetAtTime(bgMasterVol, now, 0.1);
     nascarAudio.v8Osc1.frequency.setTargetAtTime(packBaseHz, now, 0.07);
     nascarAudio.v8Osc2.frequency.setTargetAtTime(packBaseHz * 1.498, now, 0.07);
