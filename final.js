@@ -401,6 +401,43 @@
       finishTime: null,
       progressScore: -i * WARMUP_SPACING
     }));
+    // Pick one of the two existing police cars to lead way ahead during warmup
+    const leadPolice = finalHeat.racers.find((r) => r.isPolice || r.role === 'police' || (r.name && r.name.toUpperCase().includes('POLICE')));
+    if (leadPolice) {
+      leadPolice.isPaceLeader = true;
+      leadPolice.t = (leadPolice.t + 0.14) % 1; // way ahead of the grid during warmup
+      leadPolice.laneOffset = 0;
+      leadPolice.targetLaneOffset = 0;
+    }
+    function start() {
+      // ... existing setup for track, boosters, and main racers ...
+      // finalHeat.racers already has the player (V8) and AI racers pushed into it
+
+      // Place a police pace car ahead of the pack for the warmup lap
+      finalHeat.racers.push({
+        name: 'PACE CAR',
+        isPlayer: false,
+        isPaceCar: true,
+        isPolice: true,
+        color: '#1e3a8a',
+        t: 0.075, // ahead of the pack during warmup
+        laneOffset: 0,
+        targetLaneOffset: 0,
+        baseSpeed: PLAYER_BASE_SPEED,
+        speed: PLAYER_BASE_SPEED * WARMUP_SPEED_MULT,
+        lap: 0,
+        fuel: 100,
+        hasPitted: true,
+        inPit: false,
+        pitTimer: 0,
+        boostTimer: 0,
+        finished: false
+      });
+
+      finalHeat.active = true;
+      finalHeat.phase = 'WARMUP';
+      // ... remaining start() state initialization ...
+    }
 
   }
 
@@ -781,6 +818,24 @@
 
   function updateRacer(r, dt) {
     if (r.finished) return;
+
+    if (r.isPaceLeader) {
+      if (finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN') {
+        r.targetLaneOffset = 0;
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6);
+        const warmupSpeed = r.baseSpeed * 0.62;
+        r.speed += (warmupSpeed - r.speed) * Math.min(1, dt * 6);
+        r.t = (r.t + r.speed * dt) % 1;
+        return;
+      }
+
+      // During RACING: stay out front early, then let faster cars reel it in and overtake
+      if (r.lap < 1) {
+        r.speed = Math.min(r.speed, r.baseSpeed * 0.96);
+      } else {
+        r.speed = Math.min(r.speed, r.baseSpeed * 0.88);
+      }
+    }
 
     if (finalHeat.phase === 'COUNTDOWN') {
       r.speed = 0;
