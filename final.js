@@ -857,11 +857,24 @@
 
       r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.5);
 
+      // Player slipstream drafting: tuck behind a car ahead for a speed surge
+      let playerDrafting = false;
+      for (const other of finalHeat.racers) {
+        if (other === r || other.finished || other.inPit) continue;
+        let ahead = other.t - r.t;
+        if (ahead < 0) ahead += 1;
+        if (ahead > 0.005 && ahead < 0.05 && Math.abs(other.laneOffset - r.laneOffset) < 16) {
+          playerDrafting = true;
+          break;
+        }
+      }
+
       let speedMult = 1.0;
-      if (throttle) speedMult += 0.16;
+      if (throttle) speedMult += 0.22;        // up from 0.16 so V8 can pull alongside AI
+      if (playerDrafting) speedMult += 0.12;  // slipstream slingshot behind leaders
       if (brake) speedMult -= 0.18;
-      if (r.lap === LAPS_TOTAL) speedMult += 0.06;
-      if (r.boostTimer > 0) speedMult += 0.38;
+      if (r.lap === LAPS_TOTAL) speedMult += 0.08;
+      if (r.boostTimer > 0) speedMult += 0.42;
       if (r.fuel <= 0) speedMult *= 0.65;
 
       const desiredSpeed = r.baseSpeed * speedMult;
