@@ -1217,6 +1217,10 @@
       nascarAudio.masterGain.gain.setTargetAtTime(0.0001, nascarAudio.ctx.currentTime, 0.05);
     }
     finalHeat.active = false;
+    if (nascarAudio && nascarAudio.ctx && nascarAudio.masterGain) {
+      nascarAudio.masterGain.gain.setTargetAtTime(0.0001, nascarAudio.ctx.currentTime, 0.05);
+    }
+
     finalHeat.phase = 'WARMUP';
     finalHeat.racers = [];
     finalHeat.boosters = [];

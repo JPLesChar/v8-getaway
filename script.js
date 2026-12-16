@@ -364,7 +364,7 @@ function updateContinuousAudio() {
     window.finalHeat.state.active &&
     window.finalHeat.state.phase === 'RACING';
 
-  if (isMuted || (gameState !== 'PLAYING' && !canDemoDrive && !isFinalHeatRacing)) {
+  if (isMuted || (gameState !== 'PLAYING' && !isFinalHeatRacing)) {
     synth.rpmLoad = 0;
     synth.wasBoosting = false;
     if (synth.engineGain) {
