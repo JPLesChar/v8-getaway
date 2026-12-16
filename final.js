@@ -627,7 +627,7 @@
     const player = finalHeat.racers.find((r) => r.isPlayer);
     if (!player) return;
 
-    const isRacing = finalHeat.phase === 'RACING';
+    const isRacing = Boolean(finalHeat.active && finalHeat.phase === 'RACING');
     const isWarmup = finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN';
     const controls = readPlayerControls();
     const revBlip = controls.throttle ? 0.28 : controls.brake ? -0.1 : 0;
