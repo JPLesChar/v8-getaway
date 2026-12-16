@@ -619,10 +619,18 @@
       return;
     }
 
+    if (nascarAudio.ctx.state === 'suspended') {
+      nascarAudio.ctx.resume().catch(() => { });
+    }
+
+    const now = nascarAudio.ctx.currentTime;
     const player = finalHeat.racers.find((r) => r.isPlayer);
     if (!player) return;
 
     const isRacing = finalHeat.phase === 'RACING';
+    const isWarmup = finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN';
+    const controls = readPlayerControls();
+    const revBlip = controls.throttle ? 0.28 : controls.brake ? -0.1 : 0;
     const speedRatio = Math.max(0.35, player.speed / Math.max(0.01, player.baseSpeed));
 
     if (isRacing && player.inPit) {
@@ -647,24 +655,36 @@
     }
 
     const packRatio = activeRivals > 0 ? avgPackSpeed / activeRivals : speedRatio;
-    // Continuous ambient pack drone in background (keeps rolling during podium cooldown too)
-    const packBaseHz = (isRacing ? 76 + packRatio * 34 : 64) + Math.sin(finalHeat.elapsed * 2.4) * 3.5;
-    const bgMasterVol = isRacing ? 0.42 + packProximity * 0.16 : 0.22;
+    const activeRatio = isRacing
+      ? packRatio
+      : isWarmup
+        ? Math.max(0.45, speedRatio * 0.85 + revBlip)
+        : 0.35;
 
-    nascarAudio.masterGain.gain.setTargetAtTime(bgMasterVol, now, 0.12);
-    nascarAudio.v8Osc1.frequency.setTargetAtTime(packBaseHz, now, 0.08);
-    nascarAudio.v8Osc2.frequency.setTargetAtTime(packBaseHz * 1.498, now, 0.08);
+    // Continuous V8 pack rumble (responsive during warmup/countdown, full roar in race)
+    const packBaseHz =
+      (isRacing ? 76 + activeRatio * 34 : 62 + activeRatio * 26) +
+      Math.sin(finalHeat.elapsed * 2.4) * 3.5;
+    const bgMasterVol = isRacing
+      ? 0.42 + packProximity * 0.16
+      : isWarmup
+        ? 0.34 + (controls.throttle ? 0.08 : 0) + packProximity * 0.08
+        : 0.2;
+
+    nascarAudio.masterGain.gain.setTargetAtTime(bgMasterVol, now, 0.1);
+    nascarAudio.v8Osc1.frequency.setTargetAtTime(packBaseHz, now, 0.07);
+    nascarAudio.v8Osc2.frequency.setTargetAtTime(packBaseHz * 1.498, now, 0.07);
     nascarAudio.packOsc.frequency.setTargetAtTime(
       packBaseHz * 1.18 + Math.cos(finalHeat.elapsed * 3.7) * 5.5,
       now,
-      0.1
+      0.09
     );
 
-    const cutoff = 260 + packRatio * 180 + packProximity * 160;
+    const cutoff = (isWarmup ? 300 : 260) + activeRatio * 190 + packProximity * 160;
     nascarAudio.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.08);
 
     const windFreq = 480 + speedRatio * 380 + packProximity * 240;
-    const windVol = (isRacing ? 0.035 : 0.015) + speedRatio * 0.035 + packProximity * 0.04;
+    const windVol = (isRacing ? 0.035 : 0.022) + speedRatio * 0.035 + packProximity * 0.04;
     nascarAudio.windFilter.frequency.setTargetAtTime(windFreq, now, 0.08);
     nascarAudio.windGain.gain.setTargetAtTime(windVol, now, 0.08);
   }
