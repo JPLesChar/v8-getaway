@@ -402,825 +402,809 @@
       progressScore: -i * WARMUP_SPACING
     }));
 
-    function playCue(freq, duration, type = 'triangle', endFreq = null, gain = 0.12) {
-      if (typeof playTone === 'function') {
-        playTone(freq, duration, type, endFreq || freq, gain);
-        return;
-      }
-      if (typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state === 'running') {
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, now);
-        if (endFreq) {
-          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
-        }
-        g.gain.setValueAtTime(gain, now);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-        osc.connect(g);
-        g.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + duration + 0.01);
-      }
+  }
+
+  function playCue(freq, duration, type = 'triangle', endFreq = null, gain = 0.12) {
+    if (typeof playTone === 'function') {
+      playTone(freq, duration, type, endFreq || freq, gain);
+      return;
     }
-
-    function playVictoryFanfare() {
-      if (finalHeat.celebrationPlayed) return;
-      finalHeat.celebrationPlayed = true;
-
-      const notes = [
-        { f: 523.25, d: 0.14, delay: 0 },
-        { f: 659.25, d: 0.14, delay: 140 },
-        { f: 783.99, d: 0.16, delay: 280 },
-        { f: 1046.5, d: 0.36, delay: 440 }
-      ];
-
-      notes.forEach((n) => {
-        setTimeout(() => playCue(n.f, n.d, 'triangle', n.f * 1.01, 0.14), n.delay);
-      });
-    }
-    // --- TV-Broadcast NASCAR Audio Synthesizer ---
-    const nascarAudio = {
-      ctx: null,
-      ready: false,
-      masterGain: null,
-      v8Osc1: null,
-      v8Osc2: null,
-      packOsc: null,
-      engineFilter: null,
-      engineGain: null,
-      windFilter: null,
-      windGain: null,
-      lastFlybyTime: 0,
-      lastWrenchTime: 0
-    };
-
-    function playCue(freq, duration, type = 'triangle', endFreq = null, gain = 0.12) {
-      if (typeof playTone === 'function') {
-        playTone(freq, duration, type, endFreq || freq, gain);
-        return;
+    if (typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state === 'running') {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
       }
-      if (typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state === 'running') {
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, now);
-        if (endFreq) {
-          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
-        }
-        g.gain.setValueAtTime(gain, now);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-        osc.connect(g);
-        g.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + duration + 0.01);
-      }
-    }
-
-    function playVictoryFanfare() {
-      if (finalHeat.celebrationPlayed) return;
-      finalHeat.celebrationPlayed = true;
-
-      const notes = [
-        { f: 523.25, d: 0.14, delay: 0 },
-        { f: 659.25, d: 0.14, delay: 140 },
-        { f: 783.99, d: 0.16, delay: 280 },
-        { f: 1046.5, d: 0.36, delay: 440 }
-      ];
-
-      notes.forEach((n) => {
-        setTimeout(() => playCue(n.f, n.d, 'triangle', n.f * 1.01, 0.14), n.delay);
-      });
-    }
-
-    function initNascarAudio() {
-      if (typeof isMuted !== 'undefined' && isMuted) return;
-
-      if (!nascarAudio.ctx) {
-        if (typeof audioCtx !== 'undefined' && audioCtx) {
-          nascarAudio.ctx = audioCtx;
-        } else {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (!AudioCtx) return;
-          nascarAudio.ctx = new AudioCtx();
-        }
-      }
-
-      const ctx = nascarAudio.ctx;
-      if (ctx.state === 'suspended') {
-        ctx.resume();
-      }
-      if (nascarAudio.ready) return;
-
-
-      // Aerodynamic draft & tire-on-asphalt wash
-      const bufferSize = ctx.sampleRate * 1.5;
-      const noiseBuf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-      const data = noiseBuf.getChannelData(0);
-      let lastOut = 0;
-      for (let i = 0; i < bufferSize; i++) {
-        const white = Math.random() * 2 - 1;
-        data[i] = (lastOut + 0.04 * white) / 1.04;
-        lastOut = data[i];
-        data[i] *= 2.8;
-      }
-
-      const windSrc = ctx.createBufferSource();
-      windSrc.buffer = noiseBuf;
-      windSrc.loop = true;
-
-      const windFilter = ctx.createBiquadFilter();
-      windFilter.type = 'bandpass';
-      windFilter.frequency.value = 620;
-      windFilter.Q.value = 1.2;
-
-      const windGain = ctx.createGain();
-      windGain.gain.value = 0.06;
-
-      windSrc.connect(windFilter);
-      windFilter.connect(windGain);
-      windGain.connect(masterGain);
-      windSrc.start();
-
-      nascarAudio.masterGain = masterGain;
-      nascarAudio.v8Osc1 = v8Osc1;
-      nascarAudio.v8Osc2 = v8Osc2;
-      nascarAudio.packOsc = packOsc;
-      nascarAudio.engineFilter = engineFilter;
-      nascarAudio.engineGain = engineGain;
-      nascarAudio.windFilter = windFilter;
-      nascarAudio.windGain = windGain;
-      nascarAudio.ready = true;
-    }
-
-    function triggerDopplerFlyby(relSpeed = 1) {
-      if (!nascarAudio.ready || (typeof isMuted !== 'undefined' && isMuted)) return;
-      const nowMs = performance.now();
-      if (nowMs - nascarAudio.lastFlybyTime < 650) return;
-      nascarAudio.lastFlybyTime = nowMs;
-
-      const ctx = nascarAudio.ctx;
-      const now = ctx.currentTime;
-
-      const osc = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
-
-      osc.type = 'sawtooth';
-      const startFreq = 260 + Math.min(90, relSpeed * 60);
-      osc.frequency.setValueAtTime(startFreq, now);
-      osc.frequency.exponentialRampToValueAtTime(startFreq * 0.46, now + 0.48);
-
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(950, now);
-      filter.frequency.exponentialRampToValueAtTime(320, now + 0.48);
-      filter.Q.value = 2.0;
-
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.11, now + 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
-
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
-
+      g.gain.setValueAtTime(gain, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
       osc.start(now);
-      osc.stop(now + 0.52);
+      osc.stop(now + duration + 0.01);
     }
+  }
 
-    function triggerPitWrench() {
-      if (!nascarAudio.ready || (typeof isMuted !== 'undefined' && isMuted)) return;
-      const nowMs = performance.now();
-      if (nowMs - nascarAudio.lastWrenchTime < 420) return;
-      nascarAudio.lastWrenchTime = nowMs;
+  function playVictoryFanfare() {
+    if (finalHeat.celebrationPlayed) return;
+    finalHeat.celebrationPlayed = true;
 
-      const ctx = nascarAudio.ctx;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+    const notes = [
+      { f: 523.25, d: 0.14, delay: 0 },
+      { f: 659.25, d: 0.14, delay: 140 },
+      { f: 783.99, d: 0.16, delay: 280 },
+      { f: 1046.5, d: 0.36, delay: 440 }
+    ];
 
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(1180, now);
-      osc.frequency.setValueAtTime(1320, now + 0.06);
+    notes.forEach((n) => {
+      setTimeout(() => playCue(n.f, n.d, 'triangle', n.f * 1.01, 0.14), n.delay);
+    });
+  }
+  // --- TV-Broadcast NASCAR Audio Synthesizer ---
+  const nascarAudio = {
+    ctx: null,
+    ready: false,
+    masterGain: null,
+    v8Osc1: null,
+    v8Osc2: null,
+    packOsc: null,
+    engineFilter: null,
+    engineGain: null,
+    windFilter: null,
+    windGain: null,
+    lastFlybyTime: 0,
+    lastWrenchTime: 0
+  };
 
-      gain.gain.setValueAtTime(0.045, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
+  function playCue(freq, duration, type = 'triangle', endFreq = null, gain = 0.12) {
+    if (typeof playTone === 'function') {
+      playTone(freq, duration, type, endFreq || freq, gain);
+      return;
+    }
+    if (typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state === 'running') {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      }
+      g.gain.setValueAtTime(gain, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
       osc.start(now);
-      osc.stop(now + 0.15);
+      osc.stop(now + duration + 0.01);
+    }
+  }
+
+  function playVictoryFanfare() {
+    if (finalHeat.celebrationPlayed) return;
+    finalHeat.celebrationPlayed = true;
+
+    const notes = [
+      { f: 523.25, d: 0.14, delay: 0 },
+      { f: 659.25, d: 0.14, delay: 140 },
+      { f: 783.99, d: 0.16, delay: 280 },
+      { f: 1046.5, d: 0.36, delay: 440 }
+    ];
+
+    notes.forEach((n) => {
+      setTimeout(() => playCue(n.f, n.d, 'triangle', n.f * 1.01, 0.14), n.delay);
+    });
+  }
+
+  function initNascarAudio() {
+    if (typeof isMuted !== 'undefined' && isMuted) return;
+
+    if (!nascarAudio.ctx) {
+      if (typeof audioCtx !== 'undefined' && audioCtx) {
+        nascarAudio.ctx = audioCtx;
+      } else {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        nascarAudio.ctx = new AudioCtx();
+      }
     }
 
-    function updateNascarAudio() {
-      if (!nascarAudio.ready || !nascarAudio.ctx) return;
-      const ctx = nascarAudio.ctx;
-      const now = ctx.currentTime;
-      const muted = typeof isMuted !== 'undefined' && isMuted;
+    const ctx = nascarAudio.ctx;
+    if (ctx.state === 'suspended') {
+      ctx.resume();
+    }
+    if (nascarAudio.ready) return;
 
-      if (!finalHeat.active || muted) {
-        nascarAudio.masterGain.gain.setTargetAtTime(0.0001, now, 0.15);
-        return;
-      }
 
-      const player = finalHeat.racers.find((r) => r.isPlayer);
-      if (!player) return;
+    // Aerodynamic draft & tire-on-asphalt wash
+    const bufferSize = ctx.sampleRate * 1.5;
+    const noiseBuf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (lastOut + 0.04 * white) / 1.04;
+      lastOut = data[i];
+      data[i] *= 2.8;
+    }
 
-      const isRacing = finalHeat.phase === 'RACING';
-      const speedRatio = Math.max(0.35, player.speed / Math.max(0.01, player.baseSpeed));
+    const windSrc = ctx.createBufferSource();
+    windSrc.buffer = noiseBuf;
+    windSrc.loop = true;
 
-      if (isRacing && player.inPit) {
-        triggerPitWrench();
-      }
+    const windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'bandpass';
+    windFilter.frequency.value = 620;
+    windFilter.Q.value = 1.2;
 
-      let packProximity = 0;
-      let avgPackSpeed = 0;
-      let activeRivals = 0;
-      for (const r of finalHeat.racers) {
-        if (r.isPlayer || r.finished) continue;
-        activeRivals++;
-        avgPackSpeed += r.speed / Math.max(0.01, r.baseSpeed);
-        let dtLap = Math.abs(r.t - player.t);
-        if (dtLap > 0.5) dtLap = 1 - dtLap;
-        if (dtLap < 0.12) {
-          packProximity = Math.max(packProximity, 1 - dtLap / 0.12);
-          if (isRacing && dtLap < 0.025 && Math.abs(r.speed - player.speed) > 0.003) {
-            triggerDopplerFlyby(Math.abs(r.speed - player.speed) * 40);
-          }
+    const windGain = ctx.createGain();
+    windGain.gain.value = 0.06;
+
+    windSrc.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(masterGain);
+    windSrc.start();
+
+    nascarAudio.masterGain = masterGain;
+    nascarAudio.v8Osc1 = v8Osc1;
+    nascarAudio.v8Osc2 = v8Osc2;
+    nascarAudio.packOsc = packOsc;
+    nascarAudio.engineFilter = engineFilter;
+    nascarAudio.engineGain = engineGain;
+    nascarAudio.windFilter = windFilter;
+    nascarAudio.windGain = windGain;
+    nascarAudio.ready = true;
+  }
+
+  function triggerDopplerFlyby(relSpeed = 1) {
+    if (!nascarAudio.ready || (typeof isMuted !== 'undefined' && isMuted)) return;
+    const nowMs = performance.now();
+    if (nowMs - nascarAudio.lastFlybyTime < 650) return;
+    nascarAudio.lastFlybyTime = nowMs;
+
+    const ctx = nascarAudio.ctx;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = 'sawtooth';
+    const startFreq = 260 + Math.min(90, relSpeed * 60);
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(startFreq * 0.46, now + 0.48);
+
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(950, now);
+    filter.frequency.exponentialRampToValueAtTime(320, now + 0.48);
+    filter.Q.value = 2.0;
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.14);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.52);
+  }
+
+  function triggerPitWrench() {
+    if (!nascarAudio.ready || (typeof isMuted !== 'undefined' && isMuted)) return;
+    const nowMs = performance.now();
+    if (nowMs - nascarAudio.lastWrenchTime < 420) return;
+    nascarAudio.lastWrenchTime = nowMs;
+
+    const ctx = nascarAudio.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(1180, now);
+    osc.frequency.setValueAtTime(1320, now + 0.06);
+
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  function updateNascarAudio() {
+    if (!nascarAudio.ready || !nascarAudio.ctx) return;
+    const ctx = nascarAudio.ctx;
+    const now = ctx.currentTime;
+    const muted = typeof isMuted !== 'undefined' && isMuted;
+
+    if (!finalHeat.active || muted) {
+      nascarAudio.masterGain.gain.setTargetAtTime(0.0001, now, 0.15);
+      return;
+    }
+
+    const player = finalHeat.racers.find((r) => r.isPlayer);
+    if (!player) return;
+
+    const isRacing = finalHeat.phase === 'RACING';
+    const speedRatio = Math.max(0.35, player.speed / Math.max(0.01, player.baseSpeed));
+
+    if (isRacing && player.inPit) {
+      triggerPitWrench();
+    }
+
+    let packProximity = 0;
+    let avgPackSpeed = 0;
+    let activeRivals = 0;
+    for (const r of finalHeat.racers) {
+      if (r.isPlayer || r.finished) continue;
+      activeRivals++;
+      avgPackSpeed += r.speed / Math.max(0.01, r.baseSpeed);
+      let dtLap = Math.abs(r.t - player.t);
+      if (dtLap > 0.5) dtLap = 1 - dtLap;
+      if (dtLap < 0.12) {
+        packProximity = Math.max(packProximity, 1 - dtLap / 0.12);
+        if (isRacing && dtLap < 0.025 && Math.abs(r.speed - player.speed) > 0.003) {
+          triggerDopplerFlyby(Math.abs(r.speed - player.speed) * 40);
         }
       }
-
-      const packRatio = activeRivals > 0 ? avgPackSpeed / activeRivals : speedRatio;
-      // Continuous ambient pack drone in background (keeps rolling during podium cooldown too)
-      const packBaseHz = (isRacing ? 76 + packRatio * 34 : 64) + Math.sin(finalHeat.elapsed * 2.4) * 3.5;
-      const bgMasterVol = isRacing ? 0.42 + packProximity * 0.16 : 0.22;
-
-      nascarAudio.masterGain.gain.setTargetAtTime(bgMasterVol, now, 0.12);
-      nascarAudio.v8Osc1.frequency.setTargetAtTime(packBaseHz, now, 0.08);
-      nascarAudio.v8Osc2.frequency.setTargetAtTime(packBaseHz * 1.498, now, 0.08);
-      nascarAudio.packOsc.frequency.setTargetAtTime(
-        packBaseHz * 1.18 + Math.cos(finalHeat.elapsed * 3.7) * 5.5,
-        now,
-        0.1
-      );
-
-      const cutoff = 260 + packRatio * 180 + packProximity * 160;
-      nascarAudio.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.08);
-
-      const windFreq = 480 + speedRatio * 380 + packProximity * 240;
-      const windVol = (isRacing ? 0.035 : 0.015) + speedRatio * 0.035 + packProximity * 0.04;
-      nascarAudio.windFilter.frequency.setTargetAtTime(windFreq, now, 0.08);
-      nascarAudio.windGain.gain.setTargetAtTime(windVol, now, 0.08);
     }
 
-    function readPlayerControls() {
-      const keys = typeof window.__pressedKeys === 'object' && window.__pressedKeys
-        ? window.__pressedKeys
-        : {};
+    const packRatio = activeRivals > 0 ? avgPackSpeed / activeRivals : speedRatio;
+    // Continuous ambient pack drone in background (keeps rolling during podium cooldown too)
+    const packBaseHz = (isRacing ? 76 + packRatio * 34 : 64) + Math.sin(finalHeat.elapsed * 2.4) * 3.5;
+    const bgMasterVol = isRacing ? 0.42 + packProximity * 0.16 : 0.22;
 
-      const mob =
-        (typeof window.__mobileControls === 'object' && window.__mobileControls) ||
-        (typeof window.__touchControls === 'object' && window.__touchControls) ||
-        {};
+    nascarAudio.masterGain.gain.setTargetAtTime(bgMasterVol, now, 0.12);
+    nascarAudio.v8Osc1.frequency.setTargetAtTime(packBaseHz, now, 0.08);
+    nascarAudio.v8Osc2.frequency.setTargetAtTime(packBaseHz * 1.498, now, 0.08);
+    nascarAudio.packOsc.frequency.setTargetAtTime(
+      packBaseHz * 1.18 + Math.cos(finalHeat.elapsed * 3.7) * 5.5,
+      now,
+      0.1
+    );
 
-      const steerVal =
-        typeof window.__wheelSteer === 'number'
-          ? window.__wheelSteer
-          : typeof mob.steer === 'number'
-            ? mob.steer
-            : 0;
+    const cutoff = 260 + packRatio * 180 + packProximity * 160;
+    nascarAudio.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.08);
 
-      const left = !!(
-        keys['ArrowLeft'] ||
-        keys['KeyA'] ||
-        mob.left ||
-        window.__steerLeft ||
-        steerVal < -0.15
-      );
+    const windFreq = 480 + speedRatio * 380 + packProximity * 240;
+    const windVol = (isRacing ? 0.035 : 0.015) + speedRatio * 0.035 + packProximity * 0.04;
+    nascarAudio.windFilter.frequency.setTargetAtTime(windFreq, now, 0.08);
+    nascarAudio.windGain.gain.setTargetAtTime(windVol, now, 0.08);
+  }
 
-      const right = !!(
-        keys['ArrowRight'] ||
-        keys['KeyD'] ||
-        mob.right ||
-        window.__steerRight ||
-        steerVal > 0.15
-      );
+  function readPlayerControls() {
+    const keys = typeof window.__pressedKeys === 'object' && window.__pressedKeys
+      ? window.__pressedKeys
+      : {};
 
-      const throttle = !!(
-        keys['ArrowUp'] ||
-        keys['KeyW'] ||
-        mob.throttle ||
-        window.__throttleActive
-      );
+    const mob =
+      (typeof window.__mobileControls === 'object' && window.__mobileControls) ||
+      (typeof window.__touchControls === 'object' && window.__touchControls) ||
+      {};
 
-      const brake = !!(
-        keys['ArrowDown'] ||
-        keys['KeyS'] ||
-        mob.brake ||
-        window.__brakeActive
-      );
+    const steerVal =
+      typeof window.__wheelSteer === 'number'
+        ? window.__wheelSteer
+        : typeof mob.steer === 'number'
+          ? mob.steer
+          : 0;
 
-      const pitRequest = !!(
-        keys['KeyP'] ||
-        keys['ShiftLeft'] ||
-        keys['ShiftRight'] ||
-        mob.pitRequest ||
-        window.__pitRequest
-      );
+    const left = !!(
+      keys['ArrowLeft'] ||
+      keys['KeyA'] ||
+      mob.left ||
+      window.__steerLeft ||
+      steerVal < -0.15
+    );
 
-      return { left, right, throttle, brake, pitRequest };
+    const right = !!(
+      keys['ArrowRight'] ||
+      keys['KeyD'] ||
+      mob.right ||
+      window.__steerRight ||
+      steerVal > 0.15
+    );
+
+    const throttle = !!(
+      keys['ArrowUp'] ||
+      keys['KeyW'] ||
+      mob.throttle ||
+      window.__throttleActive
+    );
+
+    const brake = !!(
+      keys['ArrowDown'] ||
+      keys['KeyS'] ||
+      mob.brake ||
+      window.__brakeActive
+    );
+
+    const pitRequest = !!(
+      keys['KeyP'] ||
+      keys['ShiftLeft'] ||
+      keys['ShiftRight'] ||
+      mob.pitRequest ||
+      window.__pitRequest
+    );
+
+    return { left, right, throttle, brake, pitRequest };
+  }
+
+
+  // Expose lightweight key listener so player nudges work even if main game uses its own key map
+  if (typeof window !== 'undefined') {
+    window.__pressedKeys = window.__pressedKeys || {};
+    window.addEventListener('keydown', (e) => {
+      window.__pressedKeys[e.code] = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      window.__pressedKeys[e.code] = false;
+    });
+  }
+
+  function startCountdown() {
+    finalHeat.phase = 'COUNTDOWN';
+    finalHeat.countdownValue = 3;
+    finalHeat.countdownTimer = 0;
+    finalHeat.statusMessage = 'GET READY... 3';
+    playCue(440, 0.14, 'triangle', 440, 0.12);
+
+    for (const r of finalHeat.racers) {
+      r.speed = 0;
+      r.lap = 0;
+      r.fuel = 100;
+    }
+  }
+
+  function launchRace() {
+    finalHeat.phase = 'RACING';
+    finalHeat.statusMessage = `GO! • LAP 1/${LAPS_TOTAL} • PIT STOP REQUIRED FOR FUEL`;
+    playCue(880, 0.28, 'sawtooth', 1174.66, 0.16);
+
+    for (const r of finalHeat.racers) {
+      r.lap = 1;
+      r.speed = r.baseSpeed * 0.85;
+    }
+  }
+
+  function updateRacer(r, dt) {
+    if (r.finished) return;
+
+    if (finalHeat.phase === 'COUNTDOWN') {
+      r.speed = 0;
+      return;
     }
 
-
-    // Expose lightweight key listener so player nudges work even if main game uses its own key map
-    if (typeof window !== 'undefined') {
-      window.__pressedKeys = window.__pressedKeys || {};
-      window.addEventListener('keydown', (e) => {
-        window.__pressedKeys[e.code] = true;
-      });
-      window.addEventListener('keyup', (e) => {
-        window.__pressedKeys[e.code] = false;
-      });
-    }
-
-    function startCountdown() {
-      finalHeat.phase = 'COUNTDOWN';
-      finalHeat.countdownValue = 3;
-      finalHeat.countdownTimer = 0;
-      finalHeat.statusMessage = 'GET READY... 3';
-      playCue(440, 0.14, 'triangle', 440, 0.12);
-
-      for (const r of finalHeat.racers) {
-        r.speed = 0;
-        r.lap = 0;
-        r.fuel = 100;
-      }
-    }
-
-    function launchRace() {
-      finalHeat.phase = 'RACING';
-      finalHeat.statusMessage = `GO! • LAP 1/${LAPS_TOTAL} • PIT STOP REQUIRED FOR FUEL`;
-      playCue(880, 0.28, 'sawtooth', 1174.66, 0.16);
-
-      for (const r of finalHeat.racers) {
-        r.lap = 1;
-        r.speed = r.baseSpeed * 0.85;
-      }
-    }
-
-    function updateRacer(r, dt) {
-      if (r.finished) return;
-
-      if (finalHeat.phase === 'COUNTDOWN') {
-        r.speed = 0;
-        return;
-      }
-
-      if (finalHeat.phase === 'WARMUP') {
-        if (r.isPlayer) {
-          const { left, right, throttle, brake } = readPlayerControls();
-          if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 64 * dt);
-          if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 64 * dt);
-          r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.5);
-
-          let warmupMult = WARMUP_SPEED_MULT;
-          if (throttle) warmupMult += 0.14;
-          if (brake) warmupMult -= 0.14;
-          r.speed += (r.baseSpeed * warmupMult - r.speed) * Math.min(1, dt * 7.5);
-        } else {
-          r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6);
-          r.speed += (r.baseSpeed * WARMUP_SPEED_MULT - r.speed) * Math.min(1, dt * 6);
-        }
-
-        const prevT = r.t;
-        r.t += r.speed * dt;
-        if (r.t >= 1) {
-          r.t -= 1;
-          if (prevT > 0.5 && r.isPlayer) {
-            startCountdown();
-          }
-        }
-        return;
-      }
-
-      const inPitZone = r.t >= 0.72 && r.t <= 0.86;
-      const wantsPit =
-        !r.hasPitted &&
-        inPitZone &&
-        (r.fuel < 45 || (r.isPlayer && readPlayerControls().pitRequest));
-
-      if (wantsPit || r.inPit) {
-        r.inPit = true;
-        r.targetLaneOffset = -34; // inner pit lane
-        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 8);
-        r.speed = Math.max(0.04, r.speed - dt * 0.35);
-
-        if (Math.abs(r.laneOffset - (-34)) < 6) {
-          r.speed = 0.03;
-          r.pitTimer += dt;
-          r.fuel = Math.min(100, r.fuel + (100 / PIT_DURATION) * dt);
-          if (r.pitTimer >= PIT_DURATION) {
-            r.hasPitted = true;
-            r.inPit = false;
-            r.pitTimer = 0;
-            r.fuel = 100;
-            r.targetLaneOffset = 0;
-            if (r.isPlayer) {
-              playCue(587.33, 0.14, 'sine', 880, 0.13);
-              finalHeat.statusMessage = 'REFUELED • PUSH FOR THE CHECKERED FLAG!';
-            }
-          }
-        }
-      } else if (r.isPlayer) {
-        // Crisp final-lap handling: hold your chosen line, match late-lap pace, and accelerate snappily
+    if (finalHeat.phase === 'WARMUP') {
+      if (r.isPlayer) {
         const { left, right, throttle, brake } = readPlayerControls();
         if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 64 * dt);
         if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 64 * dt);
-        if (!left && !right) {
-          // Gentle settle only when very close to the center groove so lines stay planted
-          if (Math.abs(r.targetLaneOffset) < 6) {
-            r.targetLaneOffset += (0 - r.targetLaneOffset) * Math.min(1, dt * 1.0);
-          }
-        }
-
         r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.5);
 
-        let speedMult = 1.0;
-        if (throttle) speedMult += 0.16;
-        if (brake) speedMult -= 0.18;
-        if (r.lap === LAPS_TOTAL) speedMult += 0.06;
-        if (r.boostTimer > 0) speedMult += 0.38;
-        if (r.fuel <= 0) speedMult *= 0.65;
-
-        const desiredSpeed = r.baseSpeed * speedMult;
-        r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 7.5);
+        let warmupMult = WARMUP_SPEED_MULT;
+        if (throttle) warmupMult += 0.14;
+        if (brake) warmupMult -= 0.14;
+        r.speed += (r.baseSpeed * warmupMult - r.speed) * Math.min(1, dt * 7.5);
       } else {
-
-        // Aggressive AI: hunt boost pads, pass blocked lanes, draft, and push late
-        let desiredLane = Math.sin(finalHeat.elapsed * 1.9 + r.name.length) * 16;
-        let bestPadDist = 0.22;
-
-        for (const b of finalHeat.boosters) {
-          if (b.cooldown > 0) continue;
-          let ahead = b.t - r.t;
-          if (ahead < 0) ahead += 1;
-          if (ahead > 0.004 && ahead < bestPadDist) {
-            bestPadDist = ahead;
-            desiredLane = b.lane;
-          }
-        }
-
-        // Check for traffic ahead: draft at medium range, dart around to pass up close
-        let drafting = false;
-        for (const other of finalHeat.racers) {
-          if (other === r || other.finished || other.inPit) continue;
-          let ahead = other.t - r.t;
-          if (ahead < 0) ahead += 1;
-          const laneGap = Math.abs(other.laneOffset - r.laneOffset);
-
-          if (ahead > 0.005 && ahead < 0.045 && laneGap < 15) {
-            drafting = true;
-            if (ahead < 0.026 && other.speed <= r.speed * 1.02) {
-              // Pick open inside or outside passing lane
-              desiredLane = r.laneOffset >= 0 ? -20 : 20;
-            }
-          }
-        }
-
-        r.targetLaneOffset = Math.max(-23, Math.min(23, desiredLane));
-        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.0);
-
-        // Competitive pace: push-to-pass surges + slipstream + final-lap charge
-        const leader = finalHeat.racers.reduce(
-          (best, cur) => (cur.progressScore > best.progressScore ? cur : best),
-          r
-        );
-        const behindLeader = Math.max(0, leader.progressScore - r.progressScore);
-        const pushSurge = Math.sin(finalHeat.elapsed * 2.4 + r.name.length * 1.7) > 0.15 ? 0.08 : 0;
-
-        let aiMult = 1.0 + pushSurge + Math.min(0.10, behindLeader * 0.25);
-        if (drafting) aiMult += 0.06;
-        if (r.lap === LAPS_TOTAL) aiMult += 0.06;
-        if (r.boostTimer > 0) aiMult += 0.38;
-        if (r.fuel <= 0) aiMult *= 0.48;
-        if (r.lap === LAPS_TOTAL && !r.hasPitted && r.t > 0.88) {
-          aiMult *= 0.65;
-        }
-
-        const desiredSpeed = r.baseSpeed * aiMult;
-        r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 6.5);
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6);
+        r.speed += (r.baseSpeed * WARMUP_SPEED_MULT - r.speed) * Math.min(1, dt * 6);
       }
 
-
-      if (r.boostTimer > 0) {
-        r.boostTimer = Math.max(0, r.boostTimer - dt);
-      }
-
-      // Drain fuel
-      const fuelRate = r.boostTimer > 0 ? FUEL_DRAIN_PER_SEC * 1.35 : FUEL_DRAIN_PER_SEC;
-      r.fuel = Math.max(0, r.fuel - fuelRate * dt);
-
-      // Booster pickup check
-      for (const b of finalHeat.boosters) {
-        if (b.cooldown > 0) continue;
-        const distT = Math.abs(r.t - b.t);
-        const distLane = Math.abs(r.laneOffset - b.lane);
-        if (distT < 0.025 && distLane < 22) {
-          r.boostTimer = BOOST_DURATION;
-          b.cooldown = 3.0;
-          if (r.isPlayer) {
-            playCue(440, 0.12, 'sawtooth', 880, 0.11);
-          }
-        }
-      }
-
-      // Advance track progress & lap count
       const prevT = r.t;
       r.t += r.speed * dt;
       if (r.t >= 1) {
         r.t -= 1;
-        if (prevT > 0.5) {
-          if (r.lap >= LAPS_TOTAL) {
-            r.finished = true;
-            r.finishTime = finalHeat.elapsed;
-          } else {
-            r.lap += 1;
-            if (r.isPlayer) {
-              finalHeat.statusMessage =
-                r.lap === LAPS_TOTAL
-                  ? (r.hasPitted ? 'FINAL LAP • ALL SET!' : 'FINAL LAP • PIT STOP STILL REQUIRED!')
-                  : `LAP ${r.lap}/${LAPS_TOTAL} • FUEL ${Math.round(r.fuel)}%`;
-            }
+        if (prevT > 0.5 && r.isPlayer) {
+          startCountdown();
+        }
+      }
+      return;
+    }
+
+    const inPitZone = r.t >= 0.72 && r.t <= 0.86;
+    const wantsPit =
+      !r.hasPitted &&
+      inPitZone &&
+      (r.fuel < 45 || (r.isPlayer && readPlayerControls().pitRequest));
+
+    if (wantsPit || r.inPit) {
+      r.inPit = true;
+      r.targetLaneOffset = -34; // inner pit lane
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 8);
+      r.speed = Math.max(0.04, r.speed - dt * 0.35);
+
+      if (Math.abs(r.laneOffset - (-34)) < 6) {
+        r.speed = 0.03;
+        r.pitTimer += dt;
+        r.fuel = Math.min(100, r.fuel + (100 / PIT_DURATION) * dt);
+        if (r.pitTimer >= PIT_DURATION) {
+          r.hasPitted = true;
+          r.inPit = false;
+          r.pitTimer = 0;
+          r.fuel = 100;
+          r.targetLaneOffset = 0;
+          if (r.isPlayer) {
+            playCue(587.33, 0.14, 'sine', 880, 0.13);
+            finalHeat.statusMessage = 'REFUELED • PUSH FOR THE CHECKERED FLAG!';
           }
         }
       }
-
-      r.progressScore = (r.lap - 1) + r.t + (r.finished ? 10 - (r.finishTime || 0) * 0.001 : 0);
-    }
-
-    function resolveCarCollisions(dt) {
-      const racers = finalHeat.racers;
-      const MIN_DT = 0.017;   // longitudinal car length in track progress (t)
-      const MIN_LANE = 15;    // lateral car width in laneOffset pixels
-
-      for (let i = 0; i < racers.length; i++) {
-        const a = racers[i];
-        if (a.finished || a.inPit) continue;
-
-        for (let j = i + 1; j < racers.length; j++) {
-          const b = racers[j];
-          if (b.finished || b.inPit) continue;
-
-          // Shortest signed distance from a to b around the oval (-0.5 to +0.5)
-          let diffT = b.t - a.t;
-          if (diffT > 0.5) diffT -= 1;
-          if (diffT < -0.5) diffT += 1;
-
-          const absT = Math.abs(diffT);
-          const diffLane = b.laneOffset - a.laneOffset;
-          const absLane = Math.abs(diffLane);
-
-          if (absT < MIN_DT && absLane < MIN_LANE) {
-            const overlapT = MIN_DT - absT;
-            const overlapLane = MIN_LANE - absLane;
-
-            // Determine whether contact is mostly side-to-side or nose-to-tail
-            if (overlapLane / MIN_LANE < overlapT / MIN_DT) {
-              // Side-by-side rub: push cars apart laterally
-              const pushDir = diffLane >= 0 ? 1 : -1;
-              const push = overlapLane * 0.55;
-              a.laneOffset = Math.max(-24, Math.min(24, a.laneOffset - pushDir * push));
-              b.laneOffset = Math.max(-24, Math.min(24, b.laneOffset + pushDir * push));
-              a.targetLaneOffset = a.laneOffset;
-              b.targetLaneOffset = b.laneOffset;
-            } else {
-              // Nose-to-tail bump: separate along track & transfer momentum
-              const lead = diffT >= 0 ? b : a;
-              const trail = diffT >= 0 ? a : b;
-              const sep = overlapT * 0.55;
-
-              lead.t = (lead.t + sep) % 1;
-              trail.t = (trail.t - sep + 1) % 1;
-
-              if (trail.speed > lead.speed) {
-                const avg = (lead.speed + trail.speed) * 0.5;
-                lead.speed = Math.max(lead.speed, avg * 1.03); // bump-draft push
-                trail.speed = Math.min(trail.speed, avg * 0.96);
-              }
-            }
-
-            if (a.isPlayer || b.isPlayer) {
-              playCue(150, 0.06, 'sawtooth', 90, 0.08);
-            }
-          }
+    } else if (r.isPlayer) {
+      // Crisp final-lap handling: hold your chosen line, match late-lap pace, and accelerate snappily
+      const { left, right, throttle, brake } = readPlayerControls();
+      if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 64 * dt);
+      if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 64 * dt);
+      if (!left && !right) {
+        // Gentle settle only when very close to the center groove so lines stay planted
+        if (Math.abs(r.targetLaneOffset) < 6) {
+          r.targetLaneOffset += (0 - r.targetLaneOffset) * Math.min(1, dt * 1.0);
         }
       }
-    }
 
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.5);
 
-    function update(dt = 1 / 60) {
-      if (!finalHeat.active) return;
+      let speedMult = 1.0;
+      if (throttle) speedMult += 0.16;
+      if (brake) speedMult -= 0.18;
+      if (r.lap === LAPS_TOTAL) speedMult += 0.06;
+      if (r.boostTimer > 0) speedMult += 0.38;
+      if (r.fuel <= 0) speedMult *= 0.65;
 
-      const clampedDt = Math.min(dt, 0.05);
-      finalHeat.elapsed += clampedDt;
+      const desiredSpeed = r.baseSpeed * speedMult;
+      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 7.5);
+    } else {
+
+      // Aggressive AI: hunt boost pads, pass blocked lanes, draft, and push late
+      let desiredLane = Math.sin(finalHeat.elapsed * 1.9 + r.name.length) * 16;
+      let bestPadDist = 0.22;
 
       for (const b of finalHeat.boosters) {
-        if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - clampedDt);
-      }
-
-      if (finalHeat.phase === 'WARMUP') {
-        for (const r of finalHeat.racers) {
-          updateRacer(r, clampedDt);
+        if (b.cooldown > 0) continue;
+        let ahead = b.t - r.t;
+        if (ahead < 0) ahead += 1;
+        if (ahead > 0.004 && ahead < bestPadDist) {
+          bestPadDist = ahead;
+          desiredLane = b.lane;
         }
-        updateNascarAudio();
-        return;
       }
 
-      if (finalHeat.phase === 'COUNTDOWN') {
-        finalHeat.countdownTimer += clampedDt;
-        const step = Math.floor(finalHeat.countdownTimer / 0.85);
-        const nextVal = 3 - step;
+      // Check for traffic ahead: draft at medium range, dart around to pass up close
+      let drafting = false;
+      for (const other of finalHeat.racers) {
+        if (other === r || other.finished || other.inPit) continue;
+        let ahead = other.t - r.t;
+        if (ahead < 0) ahead += 1;
+        const laneGap = Math.abs(other.laneOffset - r.laneOffset);
 
-        if (nextVal !== finalHeat.countdownValue) {
-          finalHeat.countdownValue = nextVal;
-          if (nextVal > 0) {
-            finalHeat.statusMessage = `GET READY... ${nextVal}`;
-            playCue(440 + (3 - nextVal) * 110, 0.14, 'triangle', 440 + (3 - nextVal) * 110, 0.12);
+        if (ahead > 0.005 && ahead < 0.045 && laneGap < 15) {
+          drafting = true;
+          if (ahead < 0.026 && other.speed <= r.speed * 1.02) {
+            // Pick open inside or outside passing lane
+            desiredLane = r.laneOffset >= 0 ? -20 : 20;
+          }
+        }
+      }
+
+      r.targetLaneOffset = Math.max(-23, Math.min(23, desiredLane));
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.0);
+
+      // Competitive pace: push-to-pass surges + slipstream + final-lap charge
+      const leader = finalHeat.racers.reduce(
+        (best, cur) => (cur.progressScore > best.progressScore ? cur : best),
+        r
+      );
+      const behindLeader = Math.max(0, leader.progressScore - r.progressScore);
+      const pushSurge = Math.sin(finalHeat.elapsed * 2.4 + r.name.length * 1.7) > 0.15 ? 0.08 : 0;
+
+      let aiMult = 1.0 + pushSurge + Math.min(0.10, behindLeader * 0.25);
+      if (drafting) aiMult += 0.06;
+      if (r.lap === LAPS_TOTAL) aiMult += 0.06;
+      if (r.boostTimer > 0) aiMult += 0.38;
+      if (r.fuel <= 0) aiMult *= 0.48;
+      if (r.lap === LAPS_TOTAL && !r.hasPitted && r.t > 0.88) {
+        aiMult *= 0.65;
+      }
+
+      const desiredSpeed = r.baseSpeed * aiMult;
+      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 6.5);
+    }
+
+
+    if (r.boostTimer > 0) {
+      r.boostTimer = Math.max(0, r.boostTimer - dt);
+    }
+
+    // Drain fuel
+    const fuelRate = r.boostTimer > 0 ? FUEL_DRAIN_PER_SEC * 1.35 : FUEL_DRAIN_PER_SEC;
+    r.fuel = Math.max(0, r.fuel - fuelRate * dt);
+
+    // Booster pickup check
+    for (const b of finalHeat.boosters) {
+      if (b.cooldown > 0) continue;
+      const distT = Math.abs(r.t - b.t);
+      const distLane = Math.abs(r.laneOffset - b.lane);
+      if (distT < 0.025 && distLane < 22) {
+        r.boostTimer = BOOST_DURATION;
+        b.cooldown = 3.0;
+        if (r.isPlayer) {
+          playCue(440, 0.12, 'sawtooth', 880, 0.11);
+        }
+      }
+    }
+
+    // Advance track progress & lap count
+    const prevT = r.t;
+    r.t += r.speed * dt;
+    if (r.t >= 1) {
+      r.t -= 1;
+      if (prevT > 0.5) {
+        if (r.lap >= LAPS_TOTAL) {
+          r.finished = true;
+          r.finishTime = finalHeat.elapsed;
+        } else {
+          r.lap += 1;
+          if (r.isPlayer) {
+            finalHeat.statusMessage =
+              r.lap === LAPS_TOTAL
+                ? (r.hasPitted ? 'FINAL LAP • ALL SET!' : 'FINAL LAP • PIT STOP STILL REQUIRED!')
+                : `LAP ${r.lap}/${LAPS_TOTAL} • FUEL ${Math.round(r.fuel)}%`;
+          }
+        }
+      }
+    }
+
+    r.progressScore = (r.lap - 1) + r.t + (r.finished ? 10 - (r.finishTime || 0) * 0.001 : 0);
+  }
+
+  function resolveCarCollisions(dt) {
+    const racers = finalHeat.racers;
+    const MIN_DT = 0.017;   // longitudinal car length in track progress (t)
+    const MIN_LANE = 15;    // lateral car width in laneOffset pixels
+
+    for (let i = 0; i < racers.length; i++) {
+      const a = racers[i];
+      if (a.finished || a.inPit) continue;
+
+      for (let j = i + 1; j < racers.length; j++) {
+        const b = racers[j];
+        if (b.finished || b.inPit) continue;
+
+        // Shortest signed distance from a to b around the oval (-0.5 to +0.5)
+        let diffT = b.t - a.t;
+        if (diffT > 0.5) diffT -= 1;
+        if (diffT < -0.5) diffT += 1;
+
+        const absT = Math.abs(diffT);
+        const diffLane = b.laneOffset - a.laneOffset;
+        const absLane = Math.abs(diffLane);
+
+        if (absT < MIN_DT && absLane < MIN_LANE) {
+          const overlapT = MIN_DT - absT;
+          const overlapLane = MIN_LANE - absLane;
+
+          // Determine whether contact is mostly side-to-side or nose-to-tail
+          if (overlapLane / MIN_LANE < overlapT / MIN_DT) {
+            // Side-by-side rub: push cars apart laterally
+            const pushDir = diffLane >= 0 ? 1 : -1;
+            const push = overlapLane * 0.55;
+            a.laneOffset = Math.max(-24, Math.min(24, a.laneOffset - pushDir * push));
+            b.laneOffset = Math.max(-24, Math.min(24, b.laneOffset + pushDir * push));
+            a.targetLaneOffset = a.laneOffset;
+            b.targetLaneOffset = b.laneOffset;
           } else {
-            launchRace();
-            return;
+            // Nose-to-tail bump: separate along track & transfer momentum
+            const lead = diffT >= 0 ? b : a;
+            const trail = diffT >= 0 ? a : b;
+            const sep = overlapT * 0.55;
+
+            lead.t = (lead.t + sep) % 1;
+            trail.t = (trail.t - sep + 1) % 1;
+
+            if (trail.speed > lead.speed) {
+              const avg = (lead.speed + trail.speed) * 0.5;
+              lead.speed = Math.max(lead.speed, avg * 1.03); // bump-draft push
+              trail.speed = Math.min(trail.speed, avg * 0.96);
+            }
+          }
+
+          if (a.isPlayer || b.isPlayer) {
+            playCue(150, 0.06, 'sawtooth', 90, 0.08);
           }
         }
-        updateNascarAudio();
-        return;
       }
+    }
+  }
 
-      if (finalHeat.phase === 'RACING') {
-        for (const r of finalHeat.racers) {
-          updateRacer(r, clampedDt);
-        }
 
-        resolveCarCollisions(clampedDt);
-        const ranked = [...finalHeat.racers].sort((a, b) => b.progressScore - a.progressScore);
-        const player = finalHeat.racers.find((r) => r.isPlayer);
-        const allDone = finalHeat.racers.every((r) => r.finished);
+  function update(dt = 1 / 60) {
+    if (!finalHeat.active) return;
 
-        if ((player && player.finished) || allDone) {
-          finalHeat.podium = ranked.slice(0, 3);
-          finalHeat.phase = 'PODIUM';
-          finalHeat.podiumTimer = 6.0;
-          playVictoryFanfare();
-        }
-      } else if (finalHeat.phase === 'PODIUM') {
-        finalHeat.podiumTimer = Math.max(0, (finalHeat.podiumTimer || 0) - clampedDt);
-        if (finalHeat.podiumTimer <= 0) {
-          cleanup();
-          finalHeat.phase = 'IDLE';
-          if (typeof window.finishFinalHeatToDemo === 'function') {
-            window.finishFinalHeatToDemo();
-          }
+    const clampedDt = Math.min(dt, 0.05);
+    finalHeat.elapsed += clampedDt;
+
+    for (const b of finalHeat.boosters) {
+      if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - clampedDt);
+    }
+
+    if (finalHeat.phase === 'WARMUP') {
+      for (const r of finalHeat.racers) {
+        updateRacer(r, clampedDt);
+      }
+      updateNascarAudio();
+      return;
+    }
+
+    if (finalHeat.phase === 'COUNTDOWN') {
+      finalHeat.countdownTimer += clampedDt;
+      const step = Math.floor(finalHeat.countdownTimer / 0.85);
+      const nextVal = 3 - step;
+
+      if (nextVal !== finalHeat.countdownValue) {
+        finalHeat.countdownValue = nextVal;
+        if (nextVal > 0) {
+          finalHeat.statusMessage = `GET READY... ${nextVal}`;
+          playCue(440 + (3 - nextVal) * 110, 0.14, 'triangle', 440 + (3 - nextVal) * 110, 0.12);
+        } else {
+          launchRace();
           return;
         }
       }
+      updateNascarAudio();
+      return;
+    }
 
+    if (finalHeat.phase === 'RACING') {
+      for (const r of finalHeat.racers) {
+        updateRacer(r, clampedDt);
+      }
 
-      if (finalHeat.active) {
-        updateNascarAudio();
+      resolveCarCollisions(clampedDt);
+      const ranked = [...finalHeat.racers].sort((a, b) => b.progressScore - a.progressScore);
+      const player = finalHeat.racers.find((r) => r.isPlayer);
+      const allDone = finalHeat.racers.every((r) => r.finished);
+
+      if ((player && player.finished) || allDone) {
+        finalHeat.podium = ranked.slice(0, 3);
+        finalHeat.phase = 'PODIUM';
+        finalHeat.podiumTimer = 6.0;
+        playVictoryFanfare();
+      }
+    } else if (finalHeat.phase === 'PODIUM') {
+      finalHeat.podiumTimer = Math.max(0, (finalHeat.podiumTimer || 0) - clampedDt);
+      if (finalHeat.podiumTimer <= 0) {
+        cleanup();
+        finalHeat.phase = 'IDLE';
+        if (typeof window.finishFinalHeatToDemo === 'function') {
+          window.finishFinalHeatToDemo();
+        }
+        return;
       }
     }
 
-    function drawHud(ctx, canvas) {
-      const player = finalHeat.racers.find((r) => r.isPlayer);
-      if (!player) return;
 
-      ctx.save();
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-      ctx.fillRect(16, 16, canvas.width - 32, 54);
-      ctx.strokeStyle = '#334155';
-      ctx.strokeRect(16, 16, canvas.width - 32, 54);
+    if (finalHeat.active) {
+      updateNascarAudio();
+    }
+  }
+
+  function drawHud(ctx, canvas) {
+    const player = finalHeat.racers.find((r) => r.isPlayer);
+    if (!player) return;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+    ctx.fillRect(16, 16, canvas.width - 32, 54);
+    ctx.strokeStyle = '#334155';
+    ctx.strokeRect(16, 16, canvas.width - 32, 54);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(
+      `FINAL HEAT • LAP ${Math.min(player.lap, LAPS_TOTAL)}/${LAPS_TOTAL} • FUEL ${Math.round(player.fuel)}% • PIT ${player.hasPitted ? 'DONE' : 'NEEDED'}`,
+      30,
+      38
+    );
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '12px sans-serif';
+    ctx.fillText(
+      `${finalHeat.statusMessage}  |  A/D or ←/→: Lane • W/S or ↑/↓: Pace • P/Shift: Pit`,
+      30,
+      58
+    );
+    ctx.restore();
+  }
+
+  function drawPodium(ctx, canvas) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.84)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const cx = canvas.width * 0.5;
+    const cy = canvas.height * 0.52;
+
+    ctx.fillStyle = '#facc15';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('4TH HEAT FINAL PODIUM', cx, cy - 135);
+
+    const order = [
+      { idx: 1, label: '2ND', height: 85, dx: -135, color: '#cbd5e1' },
+      { idx: 0, label: '1ST', height: 120, dx: 0, color: '#facc15' },
+      { idx: 2, label: '3RD', height: 65, dx: 135, color: '#fb923c' }
+    ];
+
+    order.forEach((slot) => {
+      const entry = finalHeat.podium[slot.idx];
+      if (!entry) return;
+      const boxW = 115;
+      const x = cx + slot.dx - boxW / 2;
+      const y = cy + 65 - slot.height;
+
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(x, y, boxW, slot.height);
+      ctx.strokeStyle = slot.color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, boxW, slot.height);
+
+      ctx.fillStyle = slot.color;
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText(slot.label, cx + slot.dx, y - 28);
 
       ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 14px sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(
-        `FINAL HEAT • LAP ${Math.min(player.lap, LAPS_TOTAL)}/${LAPS_TOTAL} • FUEL ${Math.round(player.fuel)}% • PIT ${player.hasPitted ? 'DONE' : 'NEEDED'}`,
-        30,
-        38
-      );
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText(entry.name, cx + slot.dx, y - 10);
+    });
 
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '12px sans-serif';
-      ctx.fillText(
-        `${finalHeat.statusMessage}  |  A/D or ←/→: Lane • W/S or ↑/↓: Pace • P/Shift: Pit`,
-        30,
-        58
-      );
-      ctx.restore();
+    ctx.restore();
+  }
+
+  function draw(ctx, canvas) {
+    if (!finalHeat.active) return;
+
+    ctx.save();
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    drawTrack(ctx, canvas);
+    drawCars(ctx, canvas);
+    drawHud(ctx, canvas);
+    drawCountdownOverlay(ctx, canvas);
+
+    if (finalHeat.phase === 'PODIUM') {
+      drawPodium(ctx, canvas);
     }
 
-    function drawPodium(ctx, canvas) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.84)';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+  }
 
-      const cx = canvas.width * 0.5;
-      const cy = canvas.height * 0.52;
-
-      ctx.fillStyle = '#facc15';
-      ctx.font = 'bold 30px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('4TH HEAT FINAL PODIUM', cx, cy - 135);
-
-      const order = [
-        { idx: 1, label: '2ND', height: 85, dx: -135, color: '#cbd5e1' },
-        { idx: 0, label: '1ST', height: 120, dx: 0, color: '#facc15' },
-        { idx: 2, label: '3RD', height: 65, dx: 135, color: '#fb923c' }
-      ];
-
-      order.forEach((slot) => {
-        const entry = finalHeat.podium[slot.idx];
-        if (!entry) return;
-        const boxW = 115;
-        const x = cx + slot.dx - boxW / 2;
-        const y = cy + 65 - slot.height;
-
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(x, y, boxW, slot.height);
-        ctx.strokeStyle = slot.color;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x, y, boxW, slot.height);
-
-        ctx.fillStyle = slot.color;
-        ctx.font = 'bold 16px sans-serif';
-        ctx.fillText(slot.label, cx + slot.dx, y - 28);
-
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = 'bold 13px sans-serif';
-        ctx.fillText(entry.name, cx + slot.dx, y - 10);
-      });
-
-      ctx.restore();
+  function cleanup() {
+    if (typeof nascarAudio !== 'undefined' && nascarAudio.ready && nascarAudio.ctx && nascarAudio.masterGain) {
+      nascarAudio.masterGain.gain.setTargetAtTime(0.0001, nascarAudio.ctx.currentTime, 0.05);
     }
+    finalHeat.active = false;
+    finalHeat.phase = 'WARMUP';
+    finalHeat.racers = [];
+    finalHeat.boosters = [];
+    finalHeat.podium = [];
+    finalHeat.celebrationPlayed = false;
+  }
 
-    function drawCountdownOverlay(ctx, canvas) {
-      if (finalHeat.phase !== 'COUNTDOWN') return;
-
-      const label = finalHeat.countdownValue > 0 ? String(finalHeat.countdownValue) : 'GO!';
-      const color = finalHeat.countdownValue > 0 ? '#facc15' : '#22c55e';
-
-      ctx.save();
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '900 72px system-ui, -apple-system, sans-serif';
-      ctx.lineWidth = 8;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
-      ctx.strokeText(label, canvas.width * 0.5, canvas.height * 0.45);
-      ctx.fillStyle = color;
-      ctx.fillText(label, canvas.width * 0.5, canvas.height * 0.45);
-      ctx.restore();
+  window.finalHeat = {
+    start,
+    update,
+    draw,
+    cleanup,
+    get state() {
+      return finalHeat;
     }
-
-    function draw(ctx, canvas) {
-      if (!finalHeat.active) return;
-
-      ctx.save();
-      ctx.fillStyle = '#090d16';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      drawTrack(ctx, canvas);
-      drawCars(ctx, canvas);
-      drawHud(ctx, canvas);
-      drawCountdownOverlay(ctx, canvas);
-
-      if (finalHeat.phase === 'PODIUM') {
-        drawPodium(ctx, canvas);
-      }
-
-      ctx.restore();
-    }
-
-    function cleanup() {
-      if (typeof nascarAudio !== 'undefined' && nascarAudio.ready && nascarAudio.ctx && nascarAudio.masterGain) {
-        nascarAudio.masterGain.gain.setTargetAtTime(0.0001, nascarAudio.ctx.currentTime, 0.05);
-      }
-      finalHeat.active = false;
-      finalHeat.phase = 'WARMUP';
-      finalHeat.racers = [];
-      finalHeat.boosters = [];
-      finalHeat.podium = [];
-      finalHeat.celebrationPlayed = false;
-    }
-
-    window.finalHeat = {
-      start,
-      update,
-      draw,
-      cleanup,
-      get state() {
-        return finalHeat;
-      }
-    };
-  }) ();
+  };
+})();
 
