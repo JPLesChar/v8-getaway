@@ -1,11 +1,11 @@
 (() => {
-  const LAPS_TOTAL = 3;
+  const LAPS_TOTAL = 8; // +3 laps added
   const PIT_DURATION = 1.4; // seconds to refuel
-  const FUEL_DRAIN_PER_SEC = 7.5;
+  const FUEL_DRAIN_PER_SEC = 2.2;
   const BOOST_DURATION = 0.85;
-
   const WARMUP_SPEED_MULT = 0.52;
   const WARMUP_SPACING = 0.085;
+  const RACING_LANES = [-18, -6, 6, 18];
 
   const finalHeat = {
     active: false,
@@ -100,7 +100,7 @@
     ctx.stroke();
 
     // Subtle multi-lane dashed dividers
-    [-14, 14].forEach((laneOff) => {
+    [-12, 12].forEach((laneOff) => {
       traceOval(laneOff);
       ctx.setLineDash([12, 18]);
       ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)';
@@ -121,6 +121,39 @@
     ctx.strokeStyle = '#f59e0b';
     ctx.lineWidth = 6;
     ctx.stroke();
+    // Pit-lane gas station (infield side of the pit lane at t = 0.79)
+    const gasPt = getTrackPoint(0.79, -66, canvas);
+    ctx.save();
+    ctx.translate(gasPt.x, gasPt.y);
+    ctx.rotate(gasPt.heading);
+
+    // Concrete apron & canopy shadow
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-36, -16, 72, 32);
+
+    // Station canopy roof
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-34, -14, 68, 28);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-34, -14, 68, 28);
+
+    // Fuel pumps along the pit-lane edge (positive local Y faces the pit lane)
+    [-20, 0, 20].forEach((px) => {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(px - 4, 8, 8, 6);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(px - 2, 9, 4, 3);
+    });
+
+    // "FUEL" sign facing upright
+    ctx.rotate(-gasPt.heading);
+    ctx.fillStyle = '#facc15';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('FUEL', 0, -2);
+    ctx.restore();
 
     // Boost pads
     for (const b of finalHeat.boosters) {
@@ -401,6 +434,55 @@
       finishTime: null,
       progressScore: -i * WARMUP_SPACING
     }));
+    finalHeat.racers.forEach((r, idx) => {
+      if (r.isPaceLeader) {
+        r.laneOffset = 0;
+        r.targetLaneOffset = 0;
+      } else {
+        const startLane = RACING_LANES[idx % RACING_LANES.length];
+        r.laneOffset = startLane;
+        r.targetLaneOffset = startLane;
+      }
+      r.laneChangeTimer = 0.5 + (idx % 4) * 0.35;
+    });
+
+    // Pick one of the two existing police cars to lead way ahead during warmup
+    const leadPolice = finalHeat.racers.find((r) => r.isPolice || r.role === 'police' || (r.name && r.name.toUpperCase().includes('POLICE')));
+    if (leadPolice) {
+      leadPolice.isPaceLeader = true;
+      leadPolice.t = (leadPolice.t + 0.14) % 0.1; // way ahead of the grid during warmup
+      leadPolice.laneOffset = 0;
+      leadPolice.targetLaneOffset = 0;
+    }
+    function start() {
+      // ... existing setup for track, boosters, and main racers ...
+      // finalHeat.racers already has the player (V8) and AI racers pushed into it
+
+      // Place a police pace car ahead of the pack for the warmup lap
+      finalHeat.racers.push({
+        name: 'PACE CAR',
+        isPlayer: false,
+        isPaceCar: true,
+        isPolice: true,
+        color: '#1e3a8a',
+        t: 0.075, // ahead of the pack during warmup
+        laneOffset: 0,
+        targetLaneOffset: 0,
+        baseSpeed: PLAYER_BASE_SPEED,
+        speed: PLAYER_BASE_SPEED * WARMUP_SPEED_MULT,
+        lap: 0,
+        fuel: 100,
+        hasPitted: true,
+        inPit: false,
+        pitTimer: 0,
+        boostTimer: 0,
+        finished: false
+      });
+
+      finalHeat.active = true;
+      finalHeat.phase = 'WARMUP';
+      // ... remaining start() state initialization ...
+    }
 
   }
 
@@ -619,10 +701,18 @@
       return;
     }
 
+    if (nascarAudio.ctx.state === 'suspended') {
+      nascarAudio.ctx.resume().catch(() => { });
+    }
+
+    const now = nascarAudio.ctx.currentTime;
     const player = finalHeat.racers.find((r) => r.isPlayer);
     if (!player) return;
 
-    const isRacing = finalHeat.phase === 'RACING';
+    const isRacing = Boolean(finalHeat.active && finalHeat.phase === 'RACING');
+    const isWarmup = finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN';
+    const controls = readPlayerControls();
+    const revBlip = controls.throttle ? 0.28 : controls.brake ? -0.1 : 0;
     const speedRatio = Math.max(0.35, player.speed / Math.max(0.01, player.baseSpeed));
 
     if (isRacing && player.inPit) {
@@ -647,24 +737,31 @@
     }
 
     const packRatio = activeRivals > 0 ? avgPackSpeed / activeRivals : speedRatio;
-    // Continuous ambient pack drone in background (keeps rolling during podium cooldown too)
-    const packBaseHz = (isRacing ? 76 + packRatio * 34 : 64) + Math.sin(finalHeat.elapsed * 2.4) * 3.5;
-    const bgMasterVol = isRacing ? 0.42 + packProximity * 0.16 : 0.22;
+    const activeRatio = isRacing
+      ? packRatio
+      : isWarmup
+        ? Math.max(0.45, speedRatio * 0.85 + revBlip)
+        : 0.35;
 
-    nascarAudio.masterGain.gain.setTargetAtTime(bgMasterVol, now, 0.12);
-    nascarAudio.v8Osc1.frequency.setTargetAtTime(packBaseHz, now, 0.08);
-    nascarAudio.v8Osc2.frequency.setTargetAtTime(packBaseHz * 1.498, now, 0.08);
+    // Continuous V8 pack rumble (responsive during warmup/countdown, full roar in race)
+    const packBaseHz =
+      (isRacing ? 76 + activeRatio * 34 : 62 + activeRatio * 26) +
+      Math.sin(finalHeat.elapsed * 2.4) * 3.5;
+    const bgMasterVol = isRacing ? 0.42 + packProximity * 0.16 : 0.0001;
+    nascarAudio.masterGain.gain.setTargetAtTime(bgMasterVol, now, 0.1);
+    nascarAudio.v8Osc1.frequency.setTargetAtTime(packBaseHz, now, 0.07);
+    nascarAudio.v8Osc2.frequency.setTargetAtTime(packBaseHz * 1.498, now, 0.07);
     nascarAudio.packOsc.frequency.setTargetAtTime(
       packBaseHz * 1.18 + Math.cos(finalHeat.elapsed * 3.7) * 5.5,
       now,
-      0.1
+      0.09
     );
 
-    const cutoff = 260 + packRatio * 180 + packProximity * 160;
+    const cutoff = (isWarmup ? 300 : 260) + activeRatio * 190 + packProximity * 160;
     nascarAudio.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.08);
 
     const windFreq = 480 + speedRatio * 380 + packProximity * 240;
-    const windVol = (isRacing ? 0.035 : 0.015) + speedRatio * 0.035 + packProximity * 0.04;
+    const windVol = (isRacing ? 0.035 : 0.022) + speedRatio * 0.035 + packProximity * 0.04;
     nascarAudio.windFilter.frequency.setTargetAtTime(windFreq, now, 0.08);
     nascarAudio.windGain.gain.setTargetAtTime(windVol, now, 0.08);
   }
@@ -760,19 +857,102 @@
 
     for (const r of finalHeat.racers) {
       r.lap = 1;
-      r.speed = r.baseSpeed * 0.85;
+      r.speed = Math.max(r.speed, r.baseSpeed * 0.92);
     }
+  }
+  function chooseBestRacingLane(r) {
+    if (r.inPit) return -34;
+
+    let bestLane = r.targetLaneOffset !== undefined ? r.targetLaneOffset : r.laneOffset;
+    let bestScore = -Infinity;
+
+    for (let i = 0; i < RACING_LANES.length; i++) {
+      const candidateLane = RACING_LANES[i];
+      let clearAhead = 1.0;
+      let sideBlocked = false;
+
+      for (let j = 0; j < finalHeat.racers.length; j++) {
+        const other = finalHeat.racers[j];
+        if (other === r || other.finished || other.inPit) continue;
+
+        const forwardDist = (other.t - r.t + 1) % 1;
+        const backwardDist = (r.t - other.t + 1) % 1;
+        const laneDiff = Math.abs(other.laneOffset - candidateLane);
+
+        // Don't merge sideways into a car right beside us
+        if (laneDiff < 9 && (forwardDist < 0.016 || backwardDist < 0.016)) {
+          sideBlocked = true;
+          break;
+        }
+
+        // Check traffic ahead in this lane
+        if (laneDiff < 9 && forwardDist < 0.065) {
+          clearAhead = Math.min(clearAhead, forwardDist / 0.065);
+        }
+      }
+
+      if (sideBlocked) continue;
+
+      const stayBonus = Math.abs(candidateLane - r.laneOffset) < 4 ? 0.12 : 0;
+      const score = clearAhead + stayBonus;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestLane = candidateLane;
+      }
+    }
+
+    return bestLane;
   }
 
   function updateRacer(r, dt) {
     if (r.finished) return;
 
+    if (r.isPaceLeader) {
+      if (finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN') {
+        r.targetLaneOffset = 0;
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6);
+        const warmupSpeed = r.baseSpeed * 0.62;
+        r.speed += (warmupSpeed - r.speed) * Math.min(1, dt * 6);
+        r.t = (r.t + r.speed * dt) % 1;
+        return;
+      }
+
+      // During RACING: stay out front early, then let faster cars reel it in and overtake
+      if (r.lap < 1) {
+        r.speed = Math.min(r.speed, r.baseSpeed * 0.96);
+      } else {
+        r.speed = Math.min(r.speed, r.baseSpeed * 0.88);
+      }
+    }
+
     if (finalHeat.phase === 'COUNTDOWN') {
+      if (!r.isPlayer && finalHeat.phase === 'RACING') {
+        r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
+        if (r.laneChangeTimer <= 0) {
+          r.targetLaneOffset = chooseBestRacingLane(r);
+          r.laneChangeTimer = 0.28 + Math.random() * 0.22;
+        }
+
+        // Smoothly move into the chosen lane
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 5.5);
+
+        // Ease off slightly if boxed in directly behind another car
+        for (let i = 0; i < finalHeat.racers.length; i++) {
+          const other = finalHeat.racers[i];
+          if (other === r || other.finished || other.inPit) continue;
+          const forwardDist = (other.t - r.t + 1) % 1;
+          if (forwardDist > 0 && forwardDist < 0.014 && Math.abs(other.laneOffset - r.laneOffset) < 8) {
+            r.speed = Math.min(r.speed, other.speed * 0.96);
+          }
+        }
+      }
+
       r.speed = 0;
       return;
     }
 
-    if (finalHeat.phase === 'WARMUP') {
+    if (finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN') {
       if (r.isPlayer) {
         const { left, right, throttle, brake } = readPlayerControls();
         if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 64 * dt);
@@ -780,8 +960,8 @@
         r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.5);
 
         let warmupMult = WARMUP_SPEED_MULT;
-        if (throttle) warmupMult += 0.14;
-        if (brake) warmupMult -= 0.14;
+        if (throttle) warmupMult += 0.12;
+        if (brake) warmupMult -= 0.12;
         r.speed += (r.baseSpeed * warmupMult - r.speed) * Math.min(1, dt * 7.5);
       } else {
         r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6);
@@ -792,18 +972,60 @@
       r.t += r.speed * dt;
       if (r.t >= 1) {
         r.t -= 1;
-        if (prevT > 0.5 && r.isPlayer) {
-          startCountdown();
-        }
+      }
+
+      // Trigger 3-2-1 countdown on the final approach so GO! hits right at the start line
+      if (
+        finalHeat.phase === 'WARMUP' &&
+        r.isPlayer &&
+        prevT < 0.84 &&
+        r.t >= 0.84
+      ) {
+        startCountdown();
       }
       return;
     }
+    if (finalHeat.phase === 'COUNTDOWN') {
+      r.speed = 0;
+      return;
+    }
+
+    if (finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN') {
+      // ... keep your existing warmup code untouched ...
+      return;
+    }
+
+    // <-- MOVE THE AI OVERTAKING BLOCK HERE (so it actually runs during RACING!)
+    if (!r.isPlayer && finalHeat.phase === 'RACING') {
+      r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
+      if (r.laneChangeTimer <= 0) {
+        r.targetLaneOffset = chooseBestRacingLane(r);
+        r.laneChangeTimer = 0.28 + Math.random() * 0.22;
+      }
+
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 5.5);
+
+      for (let i = 0; i < finalHeat.racers.length; i++) {
+        const other = finalHeat.racers[i];
+        if (other === r || other.finished || other.inPit) continue;
+        const forwardDist = (other.t - r.t + 1) % 1;
+        if (forwardDist > 0 && forwardDist < 0.014 && Math.abs(other.laneOffset - r.laneOffset) < 8) {
+          r.speed = Math.min(r.speed, other.speed * 0.96);
+        }
+      }
+    }
+
+    if (r.pitCooldown > 0) r.pitCooldown = Math.max(0, r.pitCooldown - dt);
 
     const inPitZone = r.t >= 0.72 && r.t <= 0.86;
+    const playerSteeredToPit = r.isPlayer && inPitZone && r.laneOffset < -25;
     const wantsPit =
-      !r.hasPitted &&
+      (r.pitCooldown || 0) <= 0 &&
       inPitZone &&
-      (r.fuel < 45 || (r.isPlayer && readPlayerControls().pitRequest));
+      (
+        (!r.isPlayer && r.lap >= 2 && r.fuel < 52) ||
+        (r.isPlayer && (readPlayerControls().pitRequest || playerSteeredToPit) && r.fuel < 98)
+      );
 
     if (wantsPit || r.inPit) {
       r.inPit = true;
@@ -815,22 +1037,30 @@
         r.speed = 0.03;
         r.pitTimer += dt;
         r.fuel = Math.min(100, r.fuel + (100 / PIT_DURATION) * dt);
-        if (r.pitTimer >= PIT_DURATION) {
+
+        const earlyExit = r.isPlayer && r.pitTimer > 0.35 && readPlayerControls().right;
+        if (r.pitTimer >= PIT_DURATION || r.fuel >= 100 || earlyExit) {
           r.hasPitted = true;
           r.inPit = false;
           r.pitTimer = 0;
-          r.fuel = 100;
-          r.targetLaneOffset = 0;
+          r.pitCooldown = 4;
+          if (!earlyExit) r.fuel = 100;
+          r.targetLaneOffset = -6;
           if (r.isPlayer) {
             playCue(587.33, 0.14, 'sine', 880, 0.13);
-            finalHeat.statusMessage = 'REFUELED • PUSH FOR THE CHECKERED FLAG!';
+            finalHeat.statusMessage = earlyExit
+              ? 'SPLASH & GO • BACK ON TRACK!'
+              : 'REFUELED • PUSH FOR THE CHECKERED FLAG!';
           }
         }
       }
+
     } else if (r.isPlayer) {
       // Crisp final-lap handling: hold your chosen line, match late-lap pace, and accelerate snappily
       const { left, right, throttle, brake } = readPlayerControls();
-      if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 64 * dt);
+      const minLeftOffset = (r.t >= 0.72 && r.t <= 0.86 && (r.pitCooldown || 0) <= 0) ? -34 : -23;
+      if (left) r.targetLaneOffset = Math.max(minLeftOffset, r.targetLaneOffset - 64 * dt);
+
       if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 64 * dt);
       if (!left && !right) {
         // Gentle settle only when very close to the center groove so lines stay planted
@@ -841,11 +1071,24 @@
 
       r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.5);
 
+      // Player slipstream drafting: tuck behind a car ahead for a speed surge
+      let playerDrafting = false;
+      for (const other of finalHeat.racers) {
+        if (other === r || other.finished || other.inPit) continue;
+        let ahead = other.t - r.t;
+        if (ahead < 0) ahead += 1;
+        if (ahead > 0.005 && ahead < 0.05 && Math.abs(other.laneOffset - r.laneOffset) < 16) {
+          playerDrafting = true;
+          break;
+        }
+      }
+
       let speedMult = 1.0;
-      if (throttle) speedMult += 0.16;
+      if (throttle) speedMult += 0.22;        // up from 0.16 so V8 can pull alongside AI
+      if (playerDrafting) speedMult += 0.12;  // slipstream slingshot behind leaders
       if (brake) speedMult -= 0.18;
-      if (r.lap === LAPS_TOTAL) speedMult += 0.06;
-      if (r.boostTimer > 0) speedMult += 0.38;
+      if (r.lap === LAPS_TOTAL) speedMult += 0.08;
+      if (r.boostTimer > 0) speedMult += 0.42;
       if (r.fuel <= 0) speedMult *= 0.65;
 
       const desiredSpeed = r.baseSpeed * speedMult;
@@ -866,7 +1109,7 @@
         }
       }
 
-      // Check for traffic ahead: draft at medium range, dart around to pass up close
+      // Check for traffic ahead: draft at medium range, use 4-lane AI to pass cleanly
       let drafting = false;
       for (const other of finalHeat.racers) {
         if (other === r || other.finished || other.inPit) continue;
@@ -874,17 +1117,17 @@
         if (ahead < 0) ahead += 1;
         const laneGap = Math.abs(other.laneOffset - r.laneOffset);
 
-        if (ahead > 0.005 && ahead < 0.045 && laneGap < 15) {
+        if (ahead > 0.005 && ahead < 0.045 && laneGap < 12) {
           drafting = true;
-          if (ahead < 0.026 && other.speed <= r.speed * 1.02) {
-            // Pick open inside or outside passing lane
-            desiredLane = r.laneOffset >= 0 ? -20 : 20;
-          }
         }
       }
 
-      r.targetLaneOffset = Math.max(-23, Math.min(23, desiredLane));
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.0);
+      r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
+      if (r.laneChangeTimer <= 0) {
+        r.targetLaneOffset = chooseBestRacingLane(r);
+        r.laneChangeTimer = 0.28 + Math.random() * 0.22;
+      }
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6.5);
 
       // Competitive pace: push-to-pass surges + slipstream + final-lap charge
       const leader = finalHeat.racers.reduce(
@@ -1182,6 +1425,10 @@
       nascarAudio.masterGain.gain.setTargetAtTime(0.0001, nascarAudio.ctx.currentTime, 0.05);
     }
     finalHeat.active = false;
+    if (nascarAudio && nascarAudio.ctx && nascarAudio.masterGain) {
+      nascarAudio.masterGain.gain.setTargetAtTime(0.0001, nascarAudio.ctx.currentTime, 0.05);
+    }
+
     finalHeat.phase = 'WARMUP';
     finalHeat.racers = [];
     finalHeat.boosters = [];
