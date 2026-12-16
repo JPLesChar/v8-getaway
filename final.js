@@ -1,5 +1,5 @@
 (() => {
-  const LAPS_TOTAL = 3;
+  const LAPS_TOTAL = 8; // +3 laps added
   const PIT_DURATION = 1.4; // seconds to refuel
   const FUEL_DRAIN_PER_SEC = 7.5;
   const BOOST_DURATION = 0.85;
