@@ -1,9 +1,8 @@
 (() => {
   const LAPS_TOTAL = 8; // +3 laps added
   const PIT_DURATION = 1.4; // seconds to refuel
-  const FUEL_DRAIN_PER_SEC = 7.5;
+  const FUEL_DRAIN_PER_SEC = 2.2;
   const BOOST_DURATION = 0.85;
-
   const WARMUP_SPEED_MULT = 0.52;
   const WARMUP_SPACING = 0.085;
   const RACING_LANES = [-18, -6, 6, 18];
@@ -451,7 +450,7 @@
     const leadPolice = finalHeat.racers.find((r) => r.isPolice || r.role === 'police' || (r.name && r.name.toUpperCase().includes('POLICE')));
     if (leadPolice) {
       leadPolice.isPaceLeader = true;
-      leadPolice.t = (leadPolice.t + 0.14) % 1; // way ahead of the grid during warmup
+      leadPolice.t = (leadPolice.t + 0.14) % 0.1; // way ahead of the grid during warmup
       leadPolice.laneOffset = 0;
       leadPolice.targetLaneOffset = 0;
     }
