@@ -773,11 +773,10 @@
     finalHeat.statusMessage = `GO! • LAP 1/${LAPS_TOTAL} • PIT STOP REQUIRED FOR FUEL`;
     playCue(880, 0.28, 'sawtooth', 1174.66, 0.16);
 
-    finalHeat.racers.forEach((r, idx) => {
+    for (const r of finalHeat.racers) {
       r.lap = 1;
-      r.t = 0.004 + idx * 0.003; // Clean staggered grid just past start/finish line
-      r.speed = r.baseSpeed * 0.85;
-    });
+      r.speed = Math.max(r.speed, r.baseSpeed * 0.92);
+    }
   }
 
   function updateRacer(r, dt) {
@@ -788,7 +787,7 @@
       return;
     }
 
-    if (finalHeat.phase === 'WARMUP') {
+    if (finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN') {
       if (r.isPlayer) {
         const { left, right, throttle, brake } = readPlayerControls();
         if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 64 * dt);
@@ -796,8 +795,8 @@
         r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.5);
 
         let warmupMult = WARMUP_SPEED_MULT;
-        if (throttle) warmupMult += 0.14;
-        if (brake) warmupMult -= 0.14;
+        if (throttle) warmupMult += 0.12;
+        if (brake) warmupMult -= 0.12;
         r.speed += (r.baseSpeed * warmupMult - r.speed) * Math.min(1, dt * 7.5);
       } else {
         r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6);
@@ -808,9 +807,16 @@
       r.t += r.speed * dt;
       if (r.t >= 1) {
         r.t -= 1;
-        if (prevT > 0.5 && r.isPlayer) {
-          startCountdown();
-        }
+      }
+
+      // Trigger 3-2-1 countdown on the final approach so GO! hits right at the start line
+      if (
+        finalHeat.phase === 'WARMUP' &&
+        r.isPlayer &&
+        prevT < 0.84 &&
+        r.t >= 0.84
+      ) {
+        startCountdown();
       }
       return;
     }
