@@ -543,15 +543,9 @@
 
     windSrc.connect(windFilter);
     windFilter.connect(windGain);
-    windGain.connect(masterGain);
+    windGain.connect(ctx.destination);
     windSrc.start();
 
-    nascarAudio.masterGain = masterGain;
-    nascarAudio.v8Osc1 = v8Osc1;
-    nascarAudio.v8Osc2 = v8Osc2;
-    nascarAudio.packOsc = packOsc;
-    nascarAudio.engineFilter = engineFilter;
-    nascarAudio.engineGain = engineGain;
     nascarAudio.windFilter = windFilter;
     nascarAudio.windGain = windGain;
     nascarAudio.ready = true;
@@ -617,13 +611,11 @@
   }
 
   function updateNascarAudio() {
-    if (!nascarAudio.ready || !nascarAudio.ctx) return;
-    const ctx = nascarAudio.ctx;
-    const now = ctx.currentTime;
-    const muted = typeof isMuted !== 'undefined' && isMuted;
-
-    if (!finalHeat.active || muted) {
-      nascarAudio.masterGain.gain.setTargetAtTime(0.0001, now, 0.15);
+    if (
+      !nascarAudio.ready ||
+      !nascarAudio.ctx ||
+      !nascarAudio.masterGain
+    ) {
       return;
     }
 
