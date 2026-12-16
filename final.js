@@ -101,7 +101,7 @@
     ctx.stroke();
 
     // Subtle multi-lane dashed dividers
-    [-14, 14].forEach((laneOff) => {
+    [-12, 12].forEach((laneOff) => {
       traceOval(laneOff);
       ctx.setLineDash([12, 18]);
       ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)';
@@ -122,6 +122,39 @@
     ctx.strokeStyle = '#f59e0b';
     ctx.lineWidth = 6;
     ctx.stroke();
+    // Pit-lane gas station (infield side of the pit lane at t = 0.79)
+    const gasPt = getTrackPoint(0.79, -66, canvas);
+    ctx.save();
+    ctx.translate(gasPt.x, gasPt.y);
+    ctx.rotate(gasPt.heading);
+
+    // Concrete apron & canopy shadow
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-36, -16, 72, 32);
+
+    // Station canopy roof
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-34, -14, 68, 28);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-34, -14, 68, 28);
+
+    // Fuel pumps along the pit-lane edge (positive local Y faces the pit lane)
+    [-20, 0, 20].forEach((px) => {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(px - 4, 8, 8, 6);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(px - 2, 9, 4, 3);
+    });
+
+    // "FUEL" sign facing upright
+    ctx.rotate(-gasPt.heading);
+    ctx.fillStyle = '#facc15';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('FUEL', 0, -2);
+    ctx.restore();
 
     // Boost pads
     for (const b of finalHeat.boosters) {
@@ -953,12 +986,42 @@
       }
       return;
     }
+    if (finalHeat.phase === 'COUNTDOWN') {
+      r.speed = 0;
+      return;
+    }
+
+    if (finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN') {
+      // ... keep your existing warmup code untouched ...
+      return;
+    }
+
+    // <-- MOVE THE AI OVERTAKING BLOCK HERE (so it actually runs during RACING!)
+    if (!r.isPlayer && finalHeat.phase === 'RACING') {
+      r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
+      if (r.laneChangeTimer <= 0) {
+        r.targetLaneOffset = chooseBestRacingLane(r);
+        r.laneChangeTimer = 0.28 + Math.random() * 0.22;
+      }
+
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 5.5);
+
+      for (let i = 0; i < finalHeat.racers.length; i++) {
+        const other = finalHeat.racers[i];
+        if (other === r || other.finished || other.inPit) continue;
+        const forwardDist = (other.t - r.t + 1) % 1;
+        if (forwardDist > 0 && forwardDist < 0.014 && Math.abs(other.laneOffset - r.laneOffset) < 8) {
+          r.speed = Math.min(r.speed, other.speed * 0.96);
+        }
+      }
+    }
 
     const inPitZone = r.t >= 0.72 && r.t <= 0.86;
     const wantsPit =
       !r.hasPitted &&
+      r.lap >= 2 &&
       inPitZone &&
-      (r.fuel < 45 || (r.isPlayer && readPlayerControls().pitRequest));
+      (r.fuel < 52 || (r.isPlayer && readPlayerControls().pitRequest));
 
     if (wantsPit || r.inPit) {
       r.inPit = true;
@@ -1034,7 +1097,7 @@
         }
       }
 
-      // Check for traffic ahead: draft at medium range, dart around to pass up close
+      // Check for traffic ahead: draft at medium range, use 4-lane AI to pass cleanly
       let drafting = false;
       for (const other of finalHeat.racers) {
         if (other === r || other.finished || other.inPit) continue;
@@ -1042,17 +1105,17 @@
         if (ahead < 0) ahead += 1;
         const laneGap = Math.abs(other.laneOffset - r.laneOffset);
 
-        if (ahead > 0.005 && ahead < 0.045 && laneGap < 15) {
+        if (ahead > 0.005 && ahead < 0.045 && laneGap < 12) {
           drafting = true;
-          if (ahead < 0.026 && other.speed <= r.speed * 1.02) {
-            // Pick open inside or outside passing lane
-            desiredLane = r.laneOffset >= 0 ? -20 : 20;
-          }
         }
       }
 
-      r.targetLaneOffset = Math.max(-23, Math.min(23, desiredLane));
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.0);
+      r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
+      if (r.laneChangeTimer <= 0) {
+        r.targetLaneOffset = chooseBestRacingLane(r);
+        r.laneChangeTimer = 0.28 + Math.random() * 0.22;
+      }
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6.5);
 
       // Competitive pace: push-to-pass surges + slipstream + final-lap charge
       const leader = finalHeat.racers.reduce(
