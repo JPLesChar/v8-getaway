@@ -6,6 +6,7 @@
 
   const WARMUP_SPEED_MULT = 0.52;
   const WARMUP_SPACING = 0.085;
+  const RACING_LANES = [-18, -6, 6, 18];
 
   const finalHeat = {
     active: false,
@@ -401,6 +402,18 @@
       finishTime: null,
       progressScore: -i * WARMUP_SPACING
     }));
+    finalHeat.racers.forEach((r, idx) => {
+      if (r.isPaceLeader) {
+        r.laneOffset = 0;
+        r.targetLaneOffset = 0;
+      } else {
+        const startLane = RACING_LANES[idx % RACING_LANES.length];
+        r.laneOffset = startLane;
+        r.targetLaneOffset = startLane;
+      }
+      r.laneChangeTimer = 0.5 + (idx % 4) * 0.35;
+    });
+
     // Pick one of the two existing police cars to lead way ahead during warmup
     const leadPolice = finalHeat.racers.find((r) => r.isPolice || r.role === 'police' || (r.name && r.name.toUpperCase().includes('POLICE')));
     if (leadPolice) {
@@ -815,6 +828,50 @@
       r.speed = Math.max(r.speed, r.baseSpeed * 0.92);
     }
   }
+  function chooseBestRacingLane(r) {
+    if (r.inPit) return -34;
+
+    let bestLane = r.targetLaneOffset !== undefined ? r.targetLaneOffset : r.laneOffset;
+    let bestScore = -Infinity;
+
+    for (let i = 0; i < RACING_LANES.length; i++) {
+      const candidateLane = RACING_LANES[i];
+      let clearAhead = 1.0;
+      let sideBlocked = false;
+
+      for (let j = 0; j < finalHeat.racers.length; j++) {
+        const other = finalHeat.racers[j];
+        if (other === r || other.finished || other.inPit) continue;
+
+        const forwardDist = (other.t - r.t + 1) % 1;
+        const backwardDist = (r.t - other.t + 1) % 1;
+        const laneDiff = Math.abs(other.laneOffset - candidateLane);
+
+        // Don't merge sideways into a car right beside us
+        if (laneDiff < 9 && (forwardDist < 0.016 || backwardDist < 0.016)) {
+          sideBlocked = true;
+          break;
+        }
+
+        // Check traffic ahead in this lane
+        if (laneDiff < 9 && forwardDist < 0.065) {
+          clearAhead = Math.min(clearAhead, forwardDist / 0.065);
+        }
+      }
+
+      if (sideBlocked) continue;
+
+      const stayBonus = Math.abs(candidateLane - r.laneOffset) < 4 ? 0.12 : 0;
+      const score = clearAhead + stayBonus;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestLane = candidateLane;
+      }
+    }
+
+    return bestLane;
+  }
 
   function updateRacer(r, dt) {
     if (r.finished) return;
@@ -838,6 +895,27 @@
     }
 
     if (finalHeat.phase === 'COUNTDOWN') {
+      if (!r.isPlayer && finalHeat.phase === 'RACING') {
+        r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
+        if (r.laneChangeTimer <= 0) {
+          r.targetLaneOffset = chooseBestRacingLane(r);
+          r.laneChangeTimer = 0.28 + Math.random() * 0.22;
+        }
+
+        // Smoothly move into the chosen lane
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 5.5);
+
+        // Ease off slightly if boxed in directly behind another car
+        for (let i = 0; i < finalHeat.racers.length; i++) {
+          const other = finalHeat.racers[i];
+          if (other === r || other.finished || other.inPit) continue;
+          const forwardDist = (other.t - r.t + 1) % 1;
+          if (forwardDist > 0 && forwardDist < 0.014 && Math.abs(other.laneOffset - r.laneOffset) < 8) {
+            r.speed = Math.min(r.speed, other.speed * 0.96);
+          }
+        }
+      }
+
       r.speed = 0;
       return;
     }
