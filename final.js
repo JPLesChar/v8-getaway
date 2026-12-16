@@ -773,10 +773,11 @@
     finalHeat.statusMessage = `GO! • LAP 1/${LAPS_TOTAL} • PIT STOP REQUIRED FOR FUEL`;
     playCue(880, 0.28, 'sawtooth', 1174.66, 0.16);
 
-    for (const r of finalHeat.racers) {
+    finalHeat.racers.forEach((r, idx) => {
       r.lap = 1;
+      r.t = 0.004 + idx * 0.003; // Clean staggered grid just past start/finish line
       r.speed = r.baseSpeed * 0.85;
-    }
+    });
   }
 
   function updateRacer(r, dt) {
