@@ -1028,46 +1028,6 @@
     ctx.restore();
   }
 
-  function drawCars(ctx, canvas) {
-    for (const r of finalHeat.racers) {
-      const pt = getTrackPoint(r.t, r.laneOffset, canvas);
-      ctx.save();
-      ctx.translate(pt.x, pt.y);
-      ctx.rotate(pt.heading);
-
-      // Car body
-      ctx.fillStyle = r.color;
-      ctx.strokeStyle = r.isPlayer ? '#ffffff' : '#0f172a';
-      ctx.lineWidth = r.isPlayer ? 2.5 : 1.5;
-      ctx.beginPath();
-      ctx.roundRect(-14, -8, 28, 16, 4);
-      ctx.fill();
-      ctx.stroke();
-
-      // VIP crown/badge indicator
-      if (r.isVIP) {
-        ctx.fillStyle = '#fef08a';
-        ctx.beginPath();
-        ctx.arc(0, 0, 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.restore();
-
-      // Name tag above car
-      ctx.save();
-      ctx.font = 'bold 11px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = r.isPlayer ? '#38bdf8' : r.isVIP ? '#facc15' : '#e2e8f0';
-      ctx.fillText(
-        `${r.name}${r.hasPitted ? ' [PIT✓]' : ''}`,
-        pt.x,
-        pt.y - 14
-      );
-      ctx.restore();
-    }
-  }
-
   function drawHud(ctx, canvas) {
     const player = finalHeat.racers.find((r) => r.isPlayer);
     if (!player) return;
