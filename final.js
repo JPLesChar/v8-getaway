@@ -4,29 +4,41 @@
   const FUEL_DRAIN_PER_SEC = 7.5;
   const BOOST_DURATION = 0.85;
 
+  const WARMUP_SPEED_MULT = 0.52;
+  const WARMUP_SPACING = 0.085;
+
   const finalHeat = {
     active: false,
-    phase: 'RACING', // 'RACING' | 'PODIUM'
+    phase: 'WARMUP', // 'WARMUP' | 'COUNTDOWN' | 'RACING' | 'PODIUM'
     elapsed: 0,
     lapsTotal: LAPS_TOTAL,
     racers: [],
     boosters: [],
     podium: [],
     celebrationPlayed: false,
-    statusMessage: 'LAPS 1/3 • PIT STOP REQUIRED FOR FUEL'
+    countdownValue: 3,
+    countdownTimer: 0,
+    statusMessage: 'WARM-UP LAP • PRACTICE STEERING & PACE'
   };
+
 
   function getTrackPoint(t, laneOffset = 0, canvas = { width: 960, height: 600 }) {
     const cx = canvas.width * 0.5;
     const cy = canvas.height * 0.52;
-    const rx = Math.min(canvas.width * 0.34, 340) + laneOffset;
-    const ry = Math.min(canvas.height * 0.28, 165) + laneOffset;
+
+    // Account for outer barrier/curb (~49px) plus car/padding (~14px) so outer edge never clips
+    const outerMargin = 63;
+    const maxRx = Math.max(40, canvas.width * 0.5 - outerMargin);
+    const maxRy = Math.max(40, canvas.height * 0.5 - outerMargin);
+
+    const rx = maxRx + laneOffset;
+    const ry = maxRy + laneOffset;
 
     // Smooth superellipse-inspired oval for crisp straights and banked corners
     const angle = t * Math.PI * 2 - Math.PI / 2;
     const cosA = Math.cos(angle);
     const sinA = Math.sin(angle);
-    const p = 2.6;
+    const p = 2.8;
     const signX = cosA >= 0 ? 1 : -1;
     const signY = sinA >= 0 ? 1 : -1;
 
@@ -45,6 +57,236 @@
     return { x, y, heading };
   }
 
+  function drawTrack(ctx, canvas) {
+    ctx.save();
+
+    const steps = 160;
+    const traceOval = (offset = 0) => {
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const pt = getTrackPoint(i / steps, offset, canvas);
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.closePath();
+    };
+
+    // Outer steel barrier & apron right near the screen edge
+    traceOval(0);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 98;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 90;
+    ctx.stroke();
+
+    // Red & white outer perimeter rumble curb
+    traceOval(41);
+    ctx.setLineDash([16, 16]);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.lineDashOffset = 16;
+    ctx.strokeStyle = '#f8fafc';
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+
+    // Main wide racing asphalt
+    traceOval(0);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 78;
+    ctx.stroke();
+
+    // Subtle multi-lane dashed dividers
+    [-14, 14].forEach((laneOff) => {
+      traceOval(laneOff);
+      ctx.setLineDash([12, 18]);
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+
+    // Inner pit lane highlight
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      if (t < 0.7 || t > 0.88) continue;
+      const pt = getTrackPoint(t, -42, canvas);
+      if (i === 0 || t === 0.7) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    // Boost pads
+    for (const b of finalHeat.boosters) {
+      if (b.cooldown > 0) continue;
+      const pt = getTrackPoint(b.t, b.lane, canvas);
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(pt.heading);
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(-10, -5, 20, 10);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // Start / Finish checkered line at t = 0
+  const sfInner = getTrackPoint(0, -38, canvas);
+  const sfOuter = getTrackPoint(0, 38, canvas);
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(sfInner.x, sfInner.y);
+  ctx.lineTo(sfOuter.x, sfOuter.y);
+  ctx.stroke();
+
+
+  function drawCountdownOverlay(ctx, canvas) {
+    if (finalHeat.phase !== 'COUNTDOWN') return;
+
+    const label = finalHeat.countdownValue > 0 ? String(finalHeat.countdownValue) : 'GO!';
+    const color = finalHeat.countdownValue > 0 ? '#facc15' : '#22c55e';
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 72px system-ui, -apple-system, sans-serif';
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.strokeText(label, canvas.width * 0.5, canvas.height * 0.45);
+    ctx.fillStyle = color;
+    ctx.fillText(label, canvas.width * 0.5, canvas.height * 0.45);
+    ctx.restore();
+  }
+
+  function drawCars(ctx, canvas) {
+    drawCountdownOverlay(ctx, canvas);
+    const flashPhase = Math.floor(performance.now() / 110) % 2 === 0;
+
+    for (const r of finalHeat.racers) {
+      const pt = getTrackPoint(r.t, r.laneOffset, canvas);
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(pt.heading);
+
+      // Ground drop shadow so dark cars pop off the asphalt
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.beginPath();
+      ctx.roundRect(-15, -8, 32, 19, 5);
+      ctx.fill();
+
+      // 4 Exposed racing tires
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(-12, -11, 7, 3);
+      ctx.fillRect(6, -11, 7, 3);
+      ctx.fillRect(-12, 8, 7, 3);
+      ctx.fillRect(6, 8, 7, 3);
+
+      if (r.isPolice) {
+        // Ally Police Interceptor (Black & White + bright red/blue lightbar)
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(-16, -9.5, 32, 19, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Crisp white doors & hood center
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-6, -8.5, 13, 17);
+
+        // Tinted windshield
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(5, -6.5, 5, 13);
+
+        // Large alternating red/blue flashing roof lightbar
+        ctx.fillStyle = flashPhase ? '#ff1e42' : '#3b82f6';
+        ctx.fillRect(-2, -8, 4.5, 8);
+        ctx.fillStyle = flashPhase ? '#3b82f6' : '#ff1e42';
+        ctx.fillRect(-2, 0, 4.5, 8);
+      } else if (r.isPlayer) {
+        // Player V8 Supercar (Electric blue + bold twin white stripes + chrome supercharger)
+        ctx.fillStyle = '#0284c7';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-16, -9.5, 32, 19, 4.5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Bold twin white racing stripes
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-14, -4.5, 28, 3);
+        ctx.fillRect(-14, 1.5, 28, 3);
+
+        // Front & rear windshields
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(4, -6.5, 5.5, 13);
+        ctx.fillRect(-11, -6, 4, 12);
+
+        // Chrome V8 blower scoop on hood
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(10.5, -3, 4.5, 6);
+      } else if (r.isVIP) {
+        // Running VIP Gold Muscle Coupe
+        ctx.fillStyle = '#eab308';
+        ctx.strokeStyle = '#fef9c3';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(-16, -9.5, 32, 19, 4.5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(4, -6.5, 5.5, 13);
+
+        // Gold VIP roof crown emblem
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-3, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Rival Gangster Skull Cruisers (exact Heat 1-3 colors + visible roof skull)
+        ctx.fillStyle = r.bodyColor || '#27121c';
+        ctx.strokeStyle = r.accentColor || '#ff0055';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(-15, -9, 30, 18, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Windshield
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(4, -6, 5, 12);
+
+        // Bold Skull Roof Emblem
+        ctx.fillStyle = r.skullColor || '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(-3, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(-8, -2, 3, 4);
+      }
+
+      // Bright yellow headlights & red taillights on every car
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(14, -7.5, 2.5, 3.5);
+      ctx.fillRect(14, 4, 2.5, 3.5);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-16, -7.5, 2, 3.5);
+      ctx.fillRect(-16, 4, 2, 3.5);
+
+      ctx.restore();
+    }
+  }
+
   function buildGridRoster() {
     const roster = [];
 
@@ -53,6 +295,7 @@
       name: 'V8 PLAYER',
       isPlayer: true,
       isVIP: false,
+      isPolice: false,
       color: '#38bdf8',
       baseSpeed: 0.1030
     });
@@ -62,37 +305,53 @@
       name: 'RUNNING VIP',
       isPlayer: false,
       isVIP: true,
+      isPolice: false,
       color: '#facc15',
       baseSpeed: 0.1080
     });
 
+    // Exact 3 Rival Gangster Skull Cruisers from Heats 1-3
     const sourceGangsters =
-      typeof gangsters !== 'undefined' && Array.isArray(gangsters) ? gangsters : [];
+      typeof gangsters !== 'undefined' && Array.isArray(gangsters) && gangsters.length > 0
+        ? gangsters
+        : [
+          { id: 'reaper', name: 'REAPER', bodyColor: '#27121c', accentColor: '#ff0055', skullColor: '#f8fafc' },
+          { id: 'viper', name: 'VIPER', bodyColor: '#17132b', accentColor: '#a855f7', skullColor: '#f8fafc' },
+          { id: 'razor', name: 'RAZOR', bodyColor: '#1c1917', accentColor: '#f97316', skullColor: '#fef08a' }
+        ];
 
-    if (sourceGangsters.length > 0) {
-      sourceGangsters.forEach((g, idx) => {
-        roster.push({
-          id: g.id || `racer_${idx}`,
-          name: g.name || `CREW #${idx + 1}`,
-          isPlayer: false,
-          isVIP: false,
-          color: g.color || (idx % 2 === 0 ? '#f87171' : '#c084fc'),
-          baseSpeed: 0.1035 + (idx % 3) * 0.0015
-        });
+    sourceGangsters.forEach((g, idx) => {
+      roster.push({
+        id: g.id || `racer_${idx}`,
+        name: g.name || `CREW #${idx + 1}`,
+        isPlayer: false,
+        isVIP: false,
+        isPolice: false,
+        color: g.accentColor || '#f87171',
+        bodyColor: g.bodyColor || '#27121c',
+        accentColor: g.accentColor || '#ff0055',
+        skullColor: g.skullColor || '#f8fafc',
+        baseSpeed: 0.1035 + (idx % 3) * 0.0015
       });
-    } else {
-      ['BIG BOSS', 'NITRO', 'SHADOW', 'APEX'].forEach((name, idx) => {
-        const colors = ['#f87171', '#fb923c', '#c084fc', '#4ade80'];
-        roster.push({
-          id: `ai_${idx}`,
-          name,
-          isPlayer: false,
-          isVIP: false,
-          color: colors[idx % colors.length],
-          baseSpeed: 0.1035 + (idx % 3) * 0.0015
-        });
+    });
+
+    // Incorporate the 2 Ally Police Cruisers from Heats 1-3
+    const sourcePolice =
+      typeof policeAllies !== 'undefined' && Array.isArray(policeAllies) && policeAllies.length > 0
+        ? policeAllies
+        : [{ id: 'pol-1' }, { id: 'pol-2' }];
+
+    sourcePolice.forEach((p, idx) => {
+      roster.push({
+        id: p.id || `pol-${idx + 1}`,
+        name: `POLICE #${idx + 1}`,
+        isPlayer: false,
+        isVIP: false,
+        isPolice: true,
+        color: '#38bdf8',
+        baseSpeed: 0.1045 + idx * 0.001
       });
-    }
+    });
 
     return roster;
   }
@@ -117,20 +376,22 @@
 
     finalHeat.active = true;
     initNascarAudio();
-    finalHeat.phase = 'RACING';
+    finalHeat.phase = 'WARMUP';
     finalHeat.elapsed = 0;
+    finalHeat.countdownValue = 3;
+    finalHeat.countdownTimer = 0;
     finalHeat.podium = [];
     finalHeat.celebrationPlayed = false;
-    finalHeat.statusMessage = 'SEMI-AUTOPILOT ACTIVE • HIT PIT LANE BEFORE FINAL FLAG';
+    finalHeat.statusMessage = 'WARM-UP LAP • PRACTICE STEERING & PACE';
     finalHeat.boosters = createBoosters();
 
     finalHeat.racers = roster.map((entry, i) => ({
       ...entry,
-      t: (1 - i * 0.035 + 1) % 1,
-      lap: i === 0 ? 1 : 0,
+      t: (1 - i * WARMUP_SPACING + 1) % 1,
+      lap: 0,
       laneOffset: (i % 3 - 1) * 18,
       targetLaneOffset: (i % 3 - 1) * 18,
-      speed: entry.baseSpeed,
+      speed: entry.baseSpeed * WARMUP_SPEED_MULT,
       fuel: 100,
       hasPitted: false,
       inPit: false,
@@ -138,19 +399,9 @@
       boostTimer: 0,
       finished: false,
       finishTime: null,
-      progressScore: -i * 0.035
+      progressScore: -i * WARMUP_SPACING
     }));
-  }
 
-  function cleanup() {
-    if (nascarAudio.ready && nascarAudio.ctx && nascarAudio.masterGain) {
-      nascarAudio.masterGain.gain.setTargetAtTime(0.0001, nascarAudio.ctx.currentTime, 0.05);
-    }
-    finalHeat.active = false;
-    finalHeat.phase = 'RACING';
-    finalHeat.racers = [];
-    finalHeat.podium = [];
-    finalHeat.celebrationPlayed = false;
   }
 
   function playCue(freq, duration, type = 'triangle', endFreq = null, gain = 0.12) {
@@ -207,6 +458,45 @@
     lastWrenchTime: 0
   };
 
+  function playCue(freq, duration, type = 'triangle', endFreq = null, gain = 0.12) {
+    if (typeof playTone === 'function') {
+      playTone(freq, duration, type, endFreq || freq, gain);
+      return;
+    }
+    if (typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state === 'running') {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      }
+      g.gain.setValueAtTime(gain, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    }
+  }
+
+  function playVictoryFanfare() {
+    if (finalHeat.celebrationPlayed) return;
+    finalHeat.celebrationPlayed = true;
+
+    const notes = [
+      { f: 523.25, d: 0.14, delay: 0 },
+      { f: 659.25, d: 0.14, delay: 140 },
+      { f: 783.99, d: 0.16, delay: 280 },
+      { f: 1046.5, d: 0.36, delay: 440 }
+    ];
+
+    notes.forEach((n) => {
+      setTimeout(() => playCue(n.f, n.d, 'triangle', n.f * 1.01, 0.14), n.delay);
+    });
+  }
+
   function initNascarAudio() {
     if (typeof isMuted !== 'undefined' && isMuted) return;
 
@@ -226,39 +516,6 @@
     }
     if (nascarAudio.ready) return;
 
-    const masterGain = ctx.createGain();
-    masterGain.gain.value = 0.0001;
-    masterGain.connect(ctx.destination);
-
-    // Dual V8 cylinder banks + background pack drone
-    const v8Osc1 = ctx.createOscillator();
-    const v8Osc2 = ctx.createOscillator();
-    const packOsc = ctx.createOscillator();
-    v8Osc1.type = 'sawtooth';
-    v8Osc2.type = 'triangle';
-    packOsc.type = 'sawtooth';
-
-    v8Osc1.frequency.value = 78;
-    v8Osc2.frequency.value = 117;
-    packOsc.frequency.value = 92;
-
-    const engineFilter = ctx.createBiquadFilter();
-    engineFilter.type = 'lowpass';
-    engineFilter.frequency.value = 340;
-    engineFilter.Q.value = 2.4;
-
-    const engineGain = ctx.createGain();
-    engineGain.gain.value = 0.16;
-
-    v8Osc1.connect(engineFilter);
-    v8Osc2.connect(engineFilter);
-    packOsc.connect(engineFilter);
-    engineFilter.connect(engineGain);
-    engineGain.connect(masterGain);
-
-    v8Osc1.start();
-    v8Osc2.start();
-    packOsc.start();
 
     // Aerodynamic draft & tire-on-asphalt wash
     const bufferSize = ctx.sampleRate * 1.5;
@@ -286,15 +543,9 @@
 
     windSrc.connect(windFilter);
     windFilter.connect(windGain);
-    windGain.connect(masterGain);
+    windGain.connect(ctx.destination);
     windSrc.start();
 
-    nascarAudio.masterGain = masterGain;
-    nascarAudio.v8Osc1 = v8Osc1;
-    nascarAudio.v8Osc2 = v8Osc2;
-    nascarAudio.packOsc = packOsc;
-    nascarAudio.engineFilter = engineFilter;
-    nascarAudio.engineGain = engineGain;
     nascarAudio.windFilter = windFilter;
     nascarAudio.windGain = windGain;
     nascarAudio.ready = true;
@@ -360,13 +611,11 @@
   }
 
   function updateNascarAudio() {
-    if (!nascarAudio.ready || !nascarAudio.ctx) return;
-    const ctx = nascarAudio.ctx;
-    const now = ctx.currentTime;
-    const muted = typeof isMuted !== 'undefined' && isMuted;
-
-    if (!finalHeat.active || muted) {
-      nascarAudio.masterGain.gain.setTargetAtTime(0.0001, now, 0.15);
+    if (
+      !nascarAudio.ready ||
+      !nascarAudio.ctx ||
+      !nascarAudio.masterGain
+    ) {
       return;
     }
 
@@ -490,8 +739,65 @@
     });
   }
 
+  function startCountdown() {
+    finalHeat.phase = 'COUNTDOWN';
+    finalHeat.countdownValue = 3;
+    finalHeat.countdownTimer = 0;
+    finalHeat.statusMessage = 'GET READY... 3';
+    playCue(440, 0.14, 'triangle', 440, 0.12);
+
+    for (const r of finalHeat.racers) {
+      r.speed = 0;
+      r.lap = 0;
+      r.fuel = 100;
+    }
+  }
+
+  function launchRace() {
+    finalHeat.phase = 'RACING';
+    finalHeat.statusMessage = `GO! • LAP 1/${LAPS_TOTAL} • PIT STOP REQUIRED FOR FUEL`;
+    playCue(880, 0.28, 'sawtooth', 1174.66, 0.16);
+
+    for (const r of finalHeat.racers) {
+      r.lap = 1;
+      r.speed = r.baseSpeed * 0.85;
+    }
+  }
+
   function updateRacer(r, dt) {
     if (r.finished) return;
+
+    if (finalHeat.phase === 'COUNTDOWN') {
+      r.speed = 0;
+      return;
+    }
+
+    if (finalHeat.phase === 'WARMUP') {
+      if (r.isPlayer) {
+        const { left, right, throttle, brake } = readPlayerControls();
+        if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 64 * dt);
+        if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 64 * dt);
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.5);
+
+        let warmupMult = WARMUP_SPEED_MULT;
+        if (throttle) warmupMult += 0.14;
+        if (brake) warmupMult -= 0.14;
+        r.speed += (r.baseSpeed * warmupMult - r.speed) * Math.min(1, dt * 7.5);
+      } else {
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6);
+        r.speed += (r.baseSpeed * WARMUP_SPEED_MULT - r.speed) * Math.min(1, dt * 6);
+      }
+
+      const prevT = r.t;
+      r.t += r.speed * dt;
+      if (r.t >= 1) {
+        r.t -= 1;
+        if (prevT > 0.5 && r.isPlayer) {
+          startCountdown();
+        }
+      }
+      return;
+    }
 
     const inPitZone = r.t >= 0.72 && r.t <= 0.86;
     const wantsPit =
@@ -706,64 +1012,6 @@
       }
     }
   }
-  function resolveCarCollisions(dt) {
-    const racers = finalHeat.racers;
-    const MIN_DT = 0.017;   // longitudinal car length in track progress (t)
-    const MIN_LANE = 15;    // lateral car width in laneOffset pixels
-
-    for (let i = 0; i < racers.length; i++) {
-      const a = racers[i];
-      if (a.finished || a.inPit) continue;
-
-      for (let j = i + 1; j < racers.length; j++) {
-        const b = racers[j];
-        if (b.finished || b.inPit) continue;
-
-        // Shortest signed distance from a to b around the oval (-0.5 to +0.5)
-        let diffT = b.t - a.t;
-        if (diffT > 0.5) diffT -= 1;
-        if (diffT < -0.5) diffT += 1;
-
-        const absT = Math.abs(diffT);
-        const diffLane = b.laneOffset - a.laneOffset;
-        const absLane = Math.abs(diffLane);
-
-        if (absT < MIN_DT && absLane < MIN_LANE) {
-          const overlapT = MIN_DT - absT;
-          const overlapLane = MIN_LANE - absLane;
-
-          // Determine whether contact is mostly side-to-side or nose-to-tail
-          if (overlapLane / MIN_LANE < overlapT / MIN_DT) {
-            // Side-by-side rub: push cars apart laterally
-            const pushDir = diffLane >= 0 ? 1 : -1;
-            const push = overlapLane * 0.55;
-            a.laneOffset = Math.max(-24, Math.min(24, a.laneOffset - pushDir * push));
-            b.laneOffset = Math.max(-24, Math.min(24, b.laneOffset + pushDir * push));
-            a.targetLaneOffset = a.laneOffset;
-            b.targetLaneOffset = b.laneOffset;
-          } else {
-            // Nose-to-tail bump: separate along track & transfer momentum
-            const lead = diffT >= 0 ? b : a;
-            const trail = diffT >= 0 ? a : b;
-            const sep = overlapT * 0.55;
-
-            lead.t = (lead.t + sep) % 1;
-            trail.t = (trail.t - sep + 1) % 1;
-
-            if (trail.speed > lead.speed) {
-              const avg = (lead.speed + trail.speed) * 0.5;
-              lead.speed = Math.max(lead.speed, avg * 1.03); // bump-draft push
-              trail.speed = Math.min(trail.speed, avg * 0.96);
-            }
-          }
-
-          if (a.isPlayer || b.isPlayer) {
-            playCue(150, 0.06, 'sawtooth', 90, 0.08);
-          }
-        }
-      }
-    }
-  }
 
 
   function update(dt = 1 / 60) {
@@ -774,6 +1022,33 @@
 
     for (const b of finalHeat.boosters) {
       if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - clampedDt);
+    }
+
+    if (finalHeat.phase === 'WARMUP') {
+      for (const r of finalHeat.racers) {
+        updateRacer(r, clampedDt);
+      }
+      updateNascarAudio();
+      return;
+    }
+
+    if (finalHeat.phase === 'COUNTDOWN') {
+      finalHeat.countdownTimer += clampedDt;
+      const step = Math.floor(finalHeat.countdownTimer / 0.85);
+      const nextVal = 3 - step;
+
+      if (nextVal !== finalHeat.countdownValue) {
+        finalHeat.countdownValue = nextVal;
+        if (nextVal > 0) {
+          finalHeat.statusMessage = `GET READY... ${nextVal}`;
+          playCue(440 + (3 - nextVal) * 110, 0.14, 'triangle', 440 + (3 - nextVal) * 110, 0.12);
+        } else {
+          launchRace();
+          return;
+        }
+      }
+      updateNascarAudio();
+      return;
     }
 
     if (finalHeat.phase === 'RACING') {
@@ -807,94 +1082,6 @@
 
     if (finalHeat.active) {
       updateNascarAudio();
-    }
-  }
-
-  function drawTrack(ctx, canvas) {
-    ctx.save();
-
-    // Outer apron & asphalt oval
-    ctx.beginPath();
-    const steps = 120;
-    for (let i = 0; i <= steps; i++) {
-      const pt = getTrackPoint(i / steps, 0, canvas);
-      if (i === 0) ctx.moveTo(pt.x, pt.y);
-      else ctx.lineTo(pt.x, pt.y);
-    }
-    ctx.closePath();
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 74;
-    ctx.stroke();
-
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 64;
-    ctx.stroke();
-
-    // Inner pit lane highlight
-    ctx.beginPath();
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      if (t < 0.7 || t > 0.88) continue;
-      const pt = getTrackPoint(t, -34, canvas);
-      if (i === 0 || t === 0.7) ctx.moveTo(pt.x, pt.y);
-      else ctx.lineTo(pt.x, pt.y);
-    }
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 6;
-    ctx.stroke();
-
-    // Boost pads
-    for (const b of finalHeat.boosters) {
-      if (b.cooldown > 0) continue;
-      const pt = getTrackPoint(b.t, b.lane, canvas);
-      ctx.save();
-      ctx.translate(pt.x, pt.y);
-      ctx.rotate(pt.heading);
-      ctx.fillStyle = '#22d3ee';
-      ctx.fillRect(-10, -5, 20, 10);
-      ctx.restore();
-    }
-
-    ctx.restore();
-  }
-
-  function drawCars(ctx, canvas) {
-    for (const r of finalHeat.racers) {
-      const pt = getTrackPoint(r.t, r.laneOffset, canvas);
-      ctx.save();
-      ctx.translate(pt.x, pt.y);
-      ctx.rotate(pt.heading);
-
-      // Car body
-      ctx.fillStyle = r.color;
-      ctx.strokeStyle = r.isPlayer ? '#ffffff' : '#0f172a';
-      ctx.lineWidth = r.isPlayer ? 2.5 : 1.5;
-      ctx.beginPath();
-      ctx.roundRect(-14, -8, 28, 16, 4);
-      ctx.fill();
-      ctx.stroke();
-
-      // VIP crown/badge indicator
-      if (r.isVIP) {
-        ctx.fillStyle = '#fef08a';
-        ctx.beginPath();
-        ctx.arc(0, 0, 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.restore();
-
-      // Name tag above car
-      ctx.save();
-      ctx.font = 'bold 11px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = r.isPlayer ? '#38bdf8' : r.isVIP ? '#facc15' : '#e2e8f0';
-      ctx.fillText(
-        `${r.name}${r.hasPitted ? ' [PIT✓]' : ''}`,
-        pt.x,
-        pt.y - 14
-      );
-      ctx.restore();
     }
   }
 
@@ -981,12 +1168,25 @@
     drawTrack(ctx, canvas);
     drawCars(ctx, canvas);
     drawHud(ctx, canvas);
+    drawCountdownOverlay(ctx, canvas);
 
     if (finalHeat.phase === 'PODIUM') {
       drawPodium(ctx, canvas);
     }
 
     ctx.restore();
+  }
+
+  function cleanup() {
+    if (typeof nascarAudio !== 'undefined' && nascarAudio.ready && nascarAudio.ctx && nascarAudio.masterGain) {
+      nascarAudio.masterGain.gain.setTargetAtTime(0.0001, nascarAudio.ctx.currentTime, 0.05);
+    }
+    finalHeat.active = false;
+    finalHeat.phase = 'WARMUP';
+    finalHeat.racers = [];
+    finalHeat.boosters = [];
+    finalHeat.podium = [];
+    finalHeat.celebrationPlayed = false;
   }
 
   window.finalHeat = {
@@ -999,3 +1199,4 @@
     }
   };
 })();
+
