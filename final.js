@@ -122,7 +122,7 @@
         if (isRacing) {
           const flashHash = Math.abs(Math.sin(sx * 31.7 + rowIdx * 17.3 + flashTick * 12.9898));
           if (flashHash > 0.985) {
-            const alpha = Math.min(1, (flashHash - 0.985) / 0.015);
+            const alpha = Math.min(1, (flashHash - 0.9999) / 0.0001);
             ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
             ctx.beginPath();
             ctx.arc(sx, sy, 5.5, 0, Math.PI * 2);
