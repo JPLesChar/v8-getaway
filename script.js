@@ -752,48 +752,16 @@ function dispatchPoliceBackup(count = 1) {
   }
 }
 
-function startNewGame() {
-  if (typeof demoAI !== 'undefined') demoAI.disable();
-  initAudio();
-  score = 0;
-  heat = 1;
-  carsLeft = 3;
-  extraCarAwarded = false;
-  bonusItem.active = false;
-  bonusItem.spawnCount = 0;
-  buildMap();
-  resetPositions();
-  updateHUD();
-  if (overlay) overlay.classList.add('hidden');
-  gameState = 'READY';
-  stateTimer = 80;
-  playTone(220, 0.18, 'sawtooth', 440);
-}
-
+e;
+bonusItem.spawnCount = 0;
+buildMap();
+resetPositions();
+updateHUD();
+if (overlay) overlay.classList.add('hidden');
+gameState = 'READY';
+stateTimer = 80;
+playTone(220, 0.18, 'sawtooth', 440);
 function startNextHeat() {
-  window.finishFinalHeatToDemo = function () {
-    if (window.finalHeat && typeof window.finalHeat.cleanup === 'function') {
-      window.finalHeat.cleanup();
-    }
-    heat = 1;
-    buildMap();
-    resetPositions();
-    updateHUD();
-    gameState = 'START';
-    if (typeof demoAI !== 'undefined' && demoAI) {
-      if (typeof demoAI.enable === 'function') {
-        demoAI.enable();
-      } else {
-        demoAI.active = true;
-      }
-    }
-    if (typeof updateContinuousAudio === 'function') {
-      updateContinuousAudio();
-    }
-    if (overlayTitle) overlayTitle.textContent = 'FINAL HEAT COMPLETE!';
-    if (overlaySub) overlaySub.textContent = 'PRESS SPACE OR TAP TO PLAY AGAIN';
-    if (overlay) overlay.classList.remove('hidden');
-  };
   window.finishFinalHeatToDemo = function () {
     if (window.finalHeat && typeof window.finalHeat.cleanup === 'function') {
       window.finalHeat.cleanup();
