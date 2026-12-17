@@ -71,6 +71,59 @@
       ctx.closePath();
     };
 
+    // Spectator Grandstand in the middle of the right side of the infield
+    const gsX = canvas.width * 0.68;
+    const gsY = canvas.height / 2;
+    ctx.save();
+    ctx.translate(gsX, gsY);
+    ctx.rotate(Math.PI / 2);
+
+    const gsW = 148;
+    const gsH = 44;
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.roundRect(-gsW / 2 + 4, -gsH / 2 + 4, gsW, gsH, 5);
+    ctx.fill();
+
+    // Concrete base / bleachers backing
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-gsW / 2, -gsH / 2, gsW, gsH, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tiered seating rows (3 horizontal benches)
+    const rows = [-12, -2, 8];
+    const crowdColors = ['#ef4444', '#38bdf8', '#facc15', '#22c55e', '#f8fafc', '#a855f7'];
+    rows.forEach((ry, rowIdx) => {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-gsW / 2 + 8, ry, gsW - 16, 7);
+
+      // Tiny spectator dots with subtle cheering bob
+      const cheerPhase = Math.floor(performance.now() / 220);
+      for (let sx = -gsW / 2 + 14; sx < gsW / 2 - 14; sx += 9) {
+        const seed = Math.abs(Math.sin(sx * 12.9898 + rowIdx * 78.233));
+        if (seed < 0.12) continue; // a few empty seats for realism
+        const bob = ((cheerPhase + Math.floor(sx)) % 5 === 0) ? -1.5 : 0;
+        ctx.fillStyle = crowdColors[Math.floor(seed * crowdColors.length)];
+        ctx.beginPath();
+        ctx.arc(sx, ry + 3.5 + bob, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    // Overhead awning trim on the back edge (facing away from track)
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-gsW / 2, -gsH / 2, gsW, 6);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-gsW / 2, -gsH / 2 + 6, gsW, 2);
+
+    ctx.restore();
+
     // Outer steel barrier & apron right near the screen edge
     traceOval(0);
     ctx.strokeStyle = '#0f172a';
