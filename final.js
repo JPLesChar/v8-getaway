@@ -74,15 +74,21 @@
     // Outer steel barrier & apron right near the screen edge
     traceOval(0);
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 98;
+    ctx.lineWidth = 108;
     ctx.stroke();
 
     ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 90;
+    ctx.lineWidth = 102;
     ctx.stroke();
 
-    // Red & white outer perimeter rumble curb
-    traceOval(41);
+    // Main wide racing asphalt (spans -48 to +48)
+    traceOval(0);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 96;
+    ctx.stroke();
+
+    // Red & white outer perimeter rumble curb (drawn ON TOP at +49)
+    traceOval(49);
     ctx.setLineDash([16, 16]);
     ctx.strokeStyle = '#ef4444';
     ctx.lineWidth = 5;
@@ -92,22 +98,6 @@
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.lineDashOffset = 0;
-
-    // Main wide racing asphalt (widened for larger cars)
-    traceOval(0);
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 96; // up from 78
-    ctx.stroke();
-
-    // Multi-lane dashed dividers across the wider track
-    [-30, 0, 30].forEach((laneOff) => {
-      traceOval(laneOff);
-      ctx.setLineDash([12, 18]);
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    });
-    ctx.setLineDash([]);
 
     // Inner pit lane highlight
     ctx.beginPath();
