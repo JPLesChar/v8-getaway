@@ -1,3 +1,11 @@
+// Tile Legend (Strictly 13 chars per row, single-lane roads = zero double loot rows):
+// '#' = City Block / Overpass Barrier
+// '.' = Stolen Cash Stack
+// 'o' = NOS Canister
+// 'b' = Police Radio Beacon
+// ' ' = Open Road / Tunnel
+// '=' = Gangster Hideout Gate (row 4, col 6)
+// 'P' = Police Precinct Gate (row 10, col 6)
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
@@ -16,15 +24,6 @@ const btnMute = document.getElementById('btn-mute');
 const TILE = 34;
 const COLS = 13;
 const ROWS = 15;
-
-// Tile Legend (Strictly 13 chars per row, single-lane roads = zero double loot rows):
-// '#' = City Block / Overpass Barrier
-// '.' = Stolen Cash Stack
-// 'o' = NOS Canister
-// 'b' = Police Radio Beacon
-// ' ' = Open Road / Tunnel
-// '=' = Gangster Hideout Gate (row 4, col 6)
-// 'P' = Police Precinct Gate (row 10, col 6)
 const MAPS = {
   downtown: [
     "#############",
