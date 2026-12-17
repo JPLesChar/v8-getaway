@@ -1144,8 +1144,8 @@
       }
 
       let speedMult = 1.0;
-      if (throttle) speedMult += 0.22;        // up from 0.16 so V8 can pull alongside AI
-      if (playerDrafting) speedMult += 0.12;  // slipstream slingshot behind leaders
+      if (throttle) speedMult += 0.24;        // crisp full-throttle pull (up from 0.22)
+      if (playerDrafting) speedMult += 0.14;  // rewarding slingshot pass (up from 0.12)
       if (brake) speedMult -= 0.18;
       if (r.lap === LAPS_TOTAL) speedMult += 0.08;
       if (r.boostTimer > 0) speedMult += 0.42;
@@ -1229,12 +1229,12 @@
         r
       );
       const behindLeader = Math.max(0, leader.progressScore - r.progressScore);
-      const pushSurge = Math.sin(finalHeat.elapsed * 2.4 + r.name.length * 1.7) > 0.15 ? 0.08 : 0;
+      const pushSurge = Math.sin(finalHeat.elapsed * 2.4 + r.name.length * 1.7) > 0.15 ? 0.06 : 0;
 
-      let aiMult = 1.0 + pushSurge + Math.min(0.10, behindLeader * 0.25);
-      if (drafting) aiMult += 0.08; // extra momentum to pull out and pass
-      if (r.lap === LAPS_TOTAL) aiMult += 0.06;
-      if (r.boostTimer > 0) aiMult += 0.38;
+      let aiMult = 0.98 + pushSurge + Math.min(0.08, behindLeader * 0.20);
+      if (drafting) aiMult += 0.06;
+      if (r.lap === LAPS_TOTAL) aiMult += 0.05;
+      if (r.boostTimer > 0) aiMult += 0.36;
       if (r.fuel <= 0) aiMult *= 0.48;
       if (r.lap === LAPS_TOTAL && !r.hasPitted && r.t > 0.88) {
         aiMult *= 0.65;
