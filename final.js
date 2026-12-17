@@ -100,7 +100,7 @@
     const rows = [-12, -2, 8];
     const crowdColors = ['#ef4444', '#38bdf8', '#facc15', '#22c55e', '#f8fafc', '#a855f7'];
     const isRacing = typeof finalHeat !== 'undefined' && finalHeat.phase === 'RACING';
-    const flashTick = Math.floor(performance.now() / 90);
+    const flashTick = Math.floor(performance.now() / 60);
 
     rows.forEach((ry, rowIdx) => {
       ctx.fillStyle = '#1e293b';
