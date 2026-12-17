@@ -1259,20 +1259,18 @@
 
   function resolveCarCollisions(dt) {
     const racers = finalHeat.racers;
-    const minLaneGap = 17;      // side-by-side minimum clearance (px) — raise to 18-20 if sides still kiss
-    const minTrackGap = 0.026;  // nose-to-tail minimum gap (0..1 track progress) — raise to 0.028-0.032 if bumpers clip
-    const trackMinLane = -36;   // outer grass/wall clamp
-    const trackMaxLane = 36;
+    const minLaneGap = 22;      // side-by-side clearance (px) — raise to 24-26 if doors/wheels touch
+    const minTrackGap = 0.036;  // nose-to-tail gap (0..1 around oval) — raise to 0.042 if bumpers touch
+    const trackMinLane = -34;
+    const trackMaxLane = 34;
 
-    // 3 passes prevents chain-reaction overlaps in a tight pack
-    for (let pass = 0; pass < 3; pass++) {
+    for (let pass = 0; pass < 6; pass++) {
       for (let i = 0; i < racers.length; i++) {
         for (let j = i + 1; j < racers.length; j++) {
           const a = racers[i];
           const b = racers[j];
           if (a.finished && b.finished) continue;
 
-          // Shortest signed distance along the oval loop (-0.5 to 0.5)
           let dT = a.t - b.t;
           if (dT > 0.5) dT -= 1;
           if (dT < -0.5) dT += 1;
@@ -1283,32 +1281,21 @@
             const overlapT = minTrackGap - Math.abs(dT);
             const overlapLane = minLaneGap - Math.abs(dLane);
 
-            // Normalize overlap ratios to decide whether to separate sideways or front-to-back
-            const normT = overlapT / minTrackGap;
-            const normLane = overlapLane / minLaneGap;
-
-            if (normLane < normT) {
-              // Side-by-side contact: hard push laterally
+            if (overlapLane / minLaneGap < overlapT / minTrackGap) {
               const dir = dLane >= 0 ? 1 : -1;
-              const push = overlapLane * 0.52;
+              const push = overlapLane * 0.55;
               a.laneOffset += dir * push;
               b.laneOffset -= dir * push;
             } else {
-              // Nose-to-tail contact: hard push along the track
               const dir = dT >= 0 ? 1 : -1;
-              const push = overlapT * 0.52;
+              const push = overlapT * 0.55;
               a.t = (a.t + dir * push + 1) % 1;
               b.t = (b.t - dir * push + 1) % 1;
 
-              // Prevent the trailing car from immediately clipping back in
-              if (dir > 0) {
-                if (b.speed > a.speed) b.speed = a.speed * 0.96;
-              } else {
-                if (a.speed > b.speed) a.speed = b.speed * 0.96;
-              }
+              if (dir > 0 && b.speed > a.speed) b.speed = a.speed * 0.92;
+              if (dir < 0 && a.speed > b.speed) a.speed = b.speed * 0.92;
             }
 
-            // Keep both cars inside the 4-lane asphalt bounds
             a.laneOffset = Math.max(trackMinLane, Math.min(trackMaxLane, a.laneOffset));
             b.laneOffset = Math.max(trackMinLane, Math.min(trackMaxLane, b.laneOffset));
           }
