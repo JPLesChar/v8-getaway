@@ -6,6 +6,7 @@
   const WARMUP_SPEED_MULT = 0.52;
   const WARMUP_SPACING = 0.085;
   const RACING_LANES = [-18, -6, 6, 18];
+  const AI_DIFFICULTY = 0.98; // 0.92 = easier, 0.98 = balanced Heat 4, 1.04 = tougher
 
   const finalHeat = {
     active: false,
@@ -71,18 +72,93 @@
       ctx.closePath();
     };
 
+    // Spectator Grandstand in the middle of the right side of the infield
+    const gsX = canvas.width * 0.68;
+    const gsY = canvas.height / 2;
+    ctx.save();
+    ctx.translate(gsX, gsY);
+    ctx.rotate(Math.PI / 2);
+
+    const gsW = 148;
+    const gsH = 44;
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.roundRect(-gsW / 2 + 4, -gsH / 2 + 4, gsW, gsH, 5);
+    ctx.fill();
+
+    // Concrete base / bleachers backing
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-gsW / 2, -gsH / 2, gsW, gsH, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tiered seating rows (3 horizontal benches)
+    const rows = [-12, -2, 8];
+    const crowdColors = ['#ef4444', '#38bdf8', '#facc15', '#22c55e', '#f8fafc', '#a855f7'];
+    const isRacing = typeof finalHeat !== 'undefined' && finalHeat.phase === 'RACING';
+    const flashTick = Math.floor(performance.now() / 60);
+
+    rows.forEach((ry, rowIdx) => {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-gsW / 2 + 8, ry, gsW - 16, 7);
+
+      // Tiny spectator dots with subtle cheering bob
+      const cheerPhase = Math.floor(performance.now() / 220);
+      for (let sx = -gsW / 2 + 14; sx < gsW / 2 - 14; sx += 9) {
+        const seed = Math.abs(Math.sin(sx * 12.9898 + rowIdx * 78.233));
+        if (seed < 0.12) continue; // a few empty seats for realism
+        const bob = ((cheerPhase + Math.floor(sx)) % 5 === 0) ? -1.5 : 0;
+        const sy = ry + 3.5 + bob;
+
+        ctx.fillStyle = crowdColors[Math.floor(seed * crowdColors.length)];
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (isRacing) {
+          const flashHash = Math.abs(Math.sin(sx * 31.7 + rowIdx * 17.3 + flashTick * 12.9898));
+          if (flashHash > 0.985) {
+            const alpha = Math.min(1, (flashHash - 0.9999) / 0.0001);
+            ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    });
+
+    // Overhead awning trim on the back edge (facing away from track)
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-gsW / 2, -gsH / 2, gsW, 6);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-gsW / 2, -gsH / 2 + 6, gsW, 2);
+
+    ctx.restore();
+
     // Outer steel barrier & apron right near the screen edge
     traceOval(0);
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 98;
+    ctx.lineWidth = 108;
     ctx.stroke();
 
     ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 90;
+    ctx.lineWidth = 102;
     ctx.stroke();
 
-    // Red & white outer perimeter rumble curb
-    traceOval(41);
+    // Main wide racing asphalt (spans -48 to +48)
+    traceOval(0);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 96;
+    ctx.stroke();
+
+    // Red & white outer perimeter rumble curb (drawn ON TOP at +49)
+    traceOval(49);
     ctx.setLineDash([16, 16]);
     ctx.strokeStyle = '#ef4444';
     ctx.lineWidth = 5;
@@ -92,22 +168,6 @@
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.lineDashOffset = 0;
-
-    // Main wide racing asphalt
-    traceOval(0);
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 78;
-    ctx.stroke();
-
-    // Subtle multi-lane dashed dividers
-    [-12, 12].forEach((laneOff) => {
-      traceOval(laneOff);
-      ctx.setLineDash([12, 18]);
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    });
-    ctx.setLineDash([]);
 
     // Inner pit lane highlight
     ctx.beginPath();
@@ -208,6 +268,7 @@
       ctx.save();
       ctx.translate(pt.x, pt.y);
       ctx.rotate(pt.heading);
+      ctx.scale(1.2, 1.2); // Larger cars for the widened track (try 1.15 - 1.25)
 
       // Ground drop shadow so dark cars pop off the asphalt
       ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
@@ -247,7 +308,7 @@
         ctx.fillRect(-2, 0, 4.5, 8);
       } else if (r.isPlayer) {
         // Player V8 Supercar (Electric blue + bold twin white stripes + chrome supercharger)
-        ctx.fillStyle = '#0284c7';
+        ctx.fillStyle = '#00e1ff';
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -270,8 +331,8 @@
         ctx.fillRect(10.5, -3, 4.5, 6);
       } else if (r.isVIP) {
         // Running VIP Gold Muscle Coupe
-        ctx.fillStyle = '#eab308';
-        ctx.strokeStyle = '#fef9c3';
+        ctx.fillStyle = '#e9e900';
+        ctx.strokeStyle = '#000000';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.roundRect(-16, -9.5, 32, 19, 4.5);
@@ -330,7 +391,7 @@
       isVIP: false,
       isPolice: false,
       color: '#38bdf8',
-      baseSpeed: 0.1030
+      baseSpeed: 0.1050
     });
 
     roster.push({
@@ -1084,8 +1145,8 @@
       }
 
       let speedMult = 1.0;
-      if (throttle) speedMult += 0.22;        // up from 0.16 so V8 can pull alongside AI
-      if (playerDrafting) speedMult += 0.12;  // slipstream slingshot behind leaders
+      if (throttle) speedMult += 0.24;        // crisp full-throttle pull (up from 0.22)
+      if (playerDrafting) speedMult += 0.14;  // rewarding slingshot pass (up from 0.12)
       if (brake) speedMult -= 0.18;
       if (r.lap === LAPS_TOTAL) speedMult += 0.08;
       if (r.boostTimer > 0) speedMult += 0.42;
@@ -1093,10 +1154,13 @@
 
       const desiredSpeed = r.baseSpeed * speedMult;
       r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 7.5);
-    } else {
 
       // Aggressive AI: hunt boost pads, pass blocked lanes, draft, and push late
-      let desiredLane = Math.sin(finalHeat.elapsed * 1.9 + r.name.length) * 16;
+    } else {
+      const THREE_LANES = [-22, 0, 22];
+
+      // Pick a 3-lane line: bias toward an upcoming boost pad if one is close
+      let desiredLane = THREE_LANES[Math.abs(r.name.length) % THREE_LANES.length];
       let bestPadDist = 0.22;
 
       for (const b of finalHeat.boosters) {
@@ -1105,42 +1169,73 @@
         if (ahead < 0) ahead += 1;
         if (ahead > 0.004 && ahead < bestPadDist) {
           bestPadDist = ahead;
-          desiredLane = b.lane;
+          desiredLane = THREE_LANES.reduce((closest, lane) =>
+            Math.abs(lane - b.lane) < Math.abs(closest - b.lane) ? lane : closest
+          );
         }
       }
 
-      // Check for traffic ahead: draft at medium range, use 4-lane AI to pass cleanly
+      // Check for traffic ahead and switch to a clear adjacent lane among [-22, 0, 22]
       let drafting = false;
+      let blockedAhead = false;
       for (const other of finalHeat.racers) {
         if (other === r || other.finished || other.inPit) continue;
         let ahead = other.t - r.t;
         if (ahead < 0) ahead += 1;
         const laneGap = Math.abs(other.laneOffset - r.laneOffset);
 
-        if (ahead > 0.005 && ahead < 0.045 && laneGap < 12) {
+        if (ahead > 0.005 && ahead < 0.05 && laneGap < 12) {
           drafting = true;
+        }
+        if (ahead > 0.002 && ahead < 0.045 && laneGap < 11) {
+          blockedAhead = true;
         }
       }
 
       r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
       if (r.laneChangeTimer <= 0) {
-        r.targetLaneOffset = chooseBestRacingLane(r);
+        if (blockedAhead) {
+          // Pick the clearest of the 3 lanes instead of staying stuck behind a blocker
+          let bestLane = desiredLane;
+          let bestScore = -Infinity;
+          for (const lane of THREE_LANES) {
+            let clearance = 1;
+            for (const other of finalHeat.racers) {
+              if (other === r || other.finished || other.inPit) continue;
+              let ahead = other.t - r.t;
+              if (ahead < 0) ahead += 1;
+              if (ahead > -0.01 && ahead < 0.06 && Math.abs(other.laneOffset - lane) < 12) {
+                clearance -= 0.6;
+              }
+            }
+            const score = clearance - Math.abs(lane - desiredLane) * 0.005;
+            if (score > bestScore) {
+              bestScore = score;
+              bestLane = lane;
+            }
+          }
+          r.targetLaneOffset = bestLane;
+        } else {
+          r.targetLaneOffset = desiredLane;
+        }
         r.laneChangeTimer = 0.28 + Math.random() * 0.22;
       }
+
+      // Keep AI locked within the 3-lane racing band
+      r.targetLaneOffset = Math.max(-22, Math.min(22, r.targetLaneOffset));
       r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6.5);
 
-      // Competitive pace: push-to-pass surges + slipstream + final-lap charge
       const leader = finalHeat.racers.reduce(
         (best, cur) => (cur.progressScore > best.progressScore ? cur : best),
         r
       );
       const behindLeader = Math.max(0, leader.progressScore - r.progressScore);
-      const pushSurge = Math.sin(finalHeat.elapsed * 2.4 + r.name.length * 1.7) > 0.15 ? 0.08 : 0;
+      const pushSurge = Math.sin(finalHeat.elapsed * 2.4 + r.name.length * 1.7) > 0.15 ? 0.06 : 0;
 
-      let aiMult = 1.0 + pushSurge + Math.min(0.10, behindLeader * 0.25);
+      let aiMult = (0.98 + pushSurge + Math.min(0.08, behindLeader * 0.20)) * AI_DIFFICULTY;
       if (drafting) aiMult += 0.06;
-      if (r.lap === LAPS_TOTAL) aiMult += 0.06;
-      if (r.boostTimer > 0) aiMult += 0.38;
+      if (r.lap === LAPS_TOTAL) aiMult += 0.05;
+      if (r.boostTimer > 0) aiMult += 0.36;
       if (r.fuel <= 0) aiMult *= 0.48;
       if (r.lap === LAPS_TOTAL && !r.hasPitted && r.t > 0.88) {
         aiMult *= 0.65;
@@ -1199,63 +1294,50 @@
 
   function resolveCarCollisions(dt) {
     const racers = finalHeat.racers;
-    const MIN_DT = 0.017;   // longitudinal car length in track progress (t)
-    const MIN_LANE = 15;    // lateral car width in laneOffset pixels
+    const minLaneGap = 22;      // side-by-side clearance (px) — raise to 24-26 if doors/wheels touch
+    const minTrackGap = 0.036;  // nose-to-tail gap (0..1 around oval) — raise to 0.042 if bumpers touch
+    const trackMinLane = -34;
+    const trackMaxLane = 34;
 
-    for (let i = 0; i < racers.length; i++) {
-      const a = racers[i];
-      if (a.finished || a.inPit) continue;
+    for (let pass = 0; pass < 6; pass++) {
+      for (let i = 0; i < racers.length; i++) {
+        for (let j = i + 1; j < racers.length; j++) {
+          const a = racers[i];
+          const b = racers[j];
+          if (a.finished && b.finished) continue;
 
-      for (let j = i + 1; j < racers.length; j++) {
-        const b = racers[j];
-        if (b.finished || b.inPit) continue;
+          let dT = a.t - b.t;
+          if (dT > 0.5) dT -= 1;
+          if (dT < -0.5) dT += 1;
 
-        // Shortest signed distance from a to b around the oval (-0.5 to +0.5)
-        let diffT = b.t - a.t;
-        if (diffT > 0.5) diffT -= 1;
-        if (diffT < -0.5) diffT += 1;
+          const dLane = a.laneOffset - b.laneOffset;
 
-        const absT = Math.abs(diffT);
-        const diffLane = b.laneOffset - a.laneOffset;
-        const absLane = Math.abs(diffLane);
+          if (Math.abs(dT) < minTrackGap && Math.abs(dLane) < minLaneGap) {
+            const overlapT = minTrackGap - Math.abs(dT);
+            const overlapLane = minLaneGap - Math.abs(dLane);
 
-        if (absT < MIN_DT && absLane < MIN_LANE) {
-          const overlapT = MIN_DT - absT;
-          const overlapLane = MIN_LANE - absLane;
+            if (overlapLane / minLaneGap < overlapT / minTrackGap) {
+              const dir = dLane >= 0 ? 1 : -1;
+              const push = overlapLane * 0.55;
+              a.laneOffset += dir * push;
+              b.laneOffset -= dir * push;
+            } else {
+              const dir = dT >= 0 ? 1 : -1;
+              const push = overlapT * 0.55;
+              a.t = (a.t + dir * push + 1) % 1;
+              b.t = (b.t - dir * push + 1) % 1;
 
-          // Determine whether contact is mostly side-to-side or nose-to-tail
-          if (overlapLane / MIN_LANE < overlapT / MIN_DT) {
-            // Side-by-side rub: push cars apart laterally
-            const pushDir = diffLane >= 0 ? 1 : -1;
-            const push = overlapLane * 0.55;
-            a.laneOffset = Math.max(-24, Math.min(24, a.laneOffset - pushDir * push));
-            b.laneOffset = Math.max(-24, Math.min(24, b.laneOffset + pushDir * push));
-            a.targetLaneOffset = a.laneOffset;
-            b.targetLaneOffset = b.laneOffset;
-          } else {
-            // Nose-to-tail bump: separate along track & transfer momentum
-            const lead = diffT >= 0 ? b : a;
-            const trail = diffT >= 0 ? a : b;
-            const sep = overlapT * 0.55;
-
-            lead.t = (lead.t + sep) % 1;
-            trail.t = (trail.t - sep + 1) % 1;
-
-            if (trail.speed > lead.speed) {
-              const avg = (lead.speed + trail.speed) * 0.5;
-              lead.speed = Math.max(lead.speed, avg * 1.03); // bump-draft push
-              trail.speed = Math.min(trail.speed, avg * 0.96);
+              if (dir > 0 && b.speed > a.speed) b.speed = a.speed * 0.92;
+              if (dir < 0 && a.speed > b.speed) a.speed = b.speed * 0.92;
             }
-          }
 
-          if (a.isPlayer || b.isPlayer) {
-            playCue(150, 0.06, 'sawtooth', 90, 0.08);
+            a.laneOffset = Math.max(trackMinLane, Math.min(trackMaxLane, a.laneOffset));
+            b.laneOffset = Math.max(trackMinLane, Math.min(trackMaxLane, b.laneOffset));
           }
         }
       }
     }
   }
-
 
   function update(dt = 1 / 60) {
     if (!finalHeat.active) return;
@@ -1297,6 +1379,58 @@
     if (finalHeat.phase === 'RACING') {
       for (const r of finalHeat.racers) {
         updateRacer(r, clampedDt);
+      }
+      // Push / separate overlapping cars along the track (t) and across lanes (laneOffset)
+      const minTrackGap = 0.022; // ~car length along lap progress (0..1)
+      const minLaneGap = 13;    // ~car width across lanes (scaled for 1.2x cars)
+
+      for (let i = 0; i < finalHeat.racers.length; i++) {
+        const a = finalHeat.racers[i];
+        if (a.finished || a.inPit) continue;
+
+        for (let j = i + 1; j < finalHeat.racers.length; j++) {
+          const b = finalHeat.racers[j];
+          if (b.finished || b.inPit) continue;
+
+          // Shortest signed lap distance from b to a (-0.5..0.5)
+          let dtTrack = a.t - b.t;
+          if (dtTrack > 0.5) dtTrack -= 1;
+          if (dtTrack < -0.5) dtTrack += 1;
+
+          const dLane = a.laneOffset - b.laneOffset;
+          const absTrack = Math.abs(dtTrack);
+          const absLane = Math.abs(dLane);
+
+          if (absTrack < minTrackGap && absLane < minLaneGap) {
+            const overlapX = (minTrackGap - absTrack) / minTrackGap;
+            const overlapY = (minLaneGap - absLane) / minLaneGap;
+
+            if (overlapX < overlapY) {
+              // Bumper / nose-to-tail push along track
+              const sign = dtTrack >= 0 ? 1 : -1;
+              const pushT = (minTrackGap - absTrack) * 0.5 * sign;
+              a.t = (a.t + pushT + 1) % 1;
+              b.t = (b.t - pushT + 1) % 1;
+
+              // Rear car gets nudged slightly slower, front car slightly bumped forward
+              if (sign > 0) {
+                a.speed = Math.min(a.baseSpeed * 1.12, a.speed + 0.015 * dt);
+                b.speed = Math.max(0.05, b.speed - 0.025 * dt);
+              } else {
+                b.speed = Math.min(b.baseSpeed * 1.12, b.speed + 0.015 * dt);
+                a.speed = Math.max(0.05, a.speed - 0.025 * dt);
+              }
+            } else {
+              // Door-to-door / side-by-side push across lanes
+              const sign = dLane >= 0 ? 1 : -1;
+              const pushLane = (minLaneGap - absLane) * 0.5 * sign;
+              a.laneOffset += pushLane;
+              b.laneOffset -= pushLane;
+              a.targetLaneOffset += pushLane * 0.5;
+              b.targetLaneOffset -= pushLane * 0.5;
+            }
+          }
+        }
       }
 
       resolveCarCollisions(clampedDt);
