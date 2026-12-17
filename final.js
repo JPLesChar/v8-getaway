@@ -99,6 +99,9 @@
     // Tiered seating rows (3 horizontal benches)
     const rows = [-12, -2, 8];
     const crowdColors = ['#ef4444', '#38bdf8', '#facc15', '#22c55e', '#f8fafc', '#a855f7'];
+    const isRacing = typeof finalHeat !== 'undefined' && finalHeat.phase === 'RACING';
+    const flashTick = Math.floor(performance.now() / 90);
+
     rows.forEach((ry, rowIdx) => {
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(-gsW / 2 + 8, ry, gsW - 16, 7);
@@ -109,10 +112,23 @@
         const seed = Math.abs(Math.sin(sx * 12.9898 + rowIdx * 78.233));
         if (seed < 0.12) continue; // a few empty seats for realism
         const bob = ((cheerPhase + Math.floor(sx)) % 5 === 0) ? -1.5 : 0;
+        const sy = ry + 3.5 + bob;
+
         ctx.fillStyle = crowdColors[Math.floor(seed * crowdColors.length)];
         ctx.beginPath();
-        ctx.arc(sx, ry + 3.5 + bob, 2.3, 0, Math.PI * 2);
+        ctx.arc(sx, sy, 2.3, 0, Math.PI * 2);
         ctx.fill();
+
+        if (isRacing) {
+          const flashHash = Math.abs(Math.sin(sx * 31.7 + rowIdx * 17.3 + flashTick * 12.9898));
+          if (flashHash > 0.985) {
+            const alpha = Math.min(1, (flashHash - 0.985) / 0.015);
+            ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       }
     });
 
