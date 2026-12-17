@@ -1128,28 +1128,38 @@ function updatePlayer() {
   )) {
     spawnBonusDrop();
   }
+  // ...any remaining lines of updatePlayer...
+} // <-- closing brace of updatePlayer
 
-  if (bonusItem.active && Math.hypot(player.x - bonusItem.x, player.y - bonusItem.y) < 20) {
-    const kind = bonusItem.kind;
-    bonusItem.active = false;
-    if (kind === 'civilian') {
-      addScore(500, bonusItem.x, bonusItem.y - 12, '#4ade80');
-      addPopup('VIP SAVED!', bonusItem.x, bonusItem.y - 28, '#4ade80');
-      playTone(480, 0.2, 'square', 960, 0.11);
-    } else if (kind === 'extraLife') {
-      addExtraCar(bonusItem.x, bonusItem.y - 16);
-    } else {
-      addScore(300 * Math.min(heat, 5), bonusItem.x, bonusItem.y - 12, '#ffbe0b');
-      playTone(440, 0.25, 'square', 1180, 0.11);
-    }
+function dispatchPoliceBackup(count = 1) {
+  if (typeof addPopup === 'function' && typeof player !== 'undefined') {
+    addPopup(`BACKUP +${count}`, player.x, player.y - 28, '#38bdf8');
   }
+  if (typeof playTone === 'function') {
+    playTone(520, 0.14, 'triangle', 780, 0.08);
+  }
+}
 
-  if (lootCollected >= totalLoot) {
-    gameState = 'STAGE_CLEAR';
-    stateTimer = 100;
-    addPopup(`HEAT ${heat} CLEARED!`, canvas.width / 2, canvas.height / 2, '#00f5d4');
-    playTone(330, 0.45, 'square', 990, 0.12);
+if (bonusItem.active && Math.hypot(player.x - bonusItem.x, player.y - bonusItem.y) < 20) {
+  const kind = bonusItem.kind;
+  bonusItem.active = false;
+  if (kind === 'civilian') {
+    addScore(500, bonusItem.x, bonusItem.y - 12, '#4ade80');
+    addPopup('VIP SAVED!', bonusItem.x, bonusItem.y - 28, '#4ade80');
+    playTone(480, 0.2, 'square', 960, 0.11);
+  } else if (kind === 'extraLife') {
+    addExtraCar(bonusItem.x, bonusItem.y - 16);
+  } else {
+    addScore(300 * Math.min(heat, 5), bonusItem.x, bonusItem.y - 12, '#ffbe0b');
+    playTone(440, 0.25, 'square', 1180, 0.11);
   }
+}
+
+if (lootCollected >= totalLoot) {
+  gameState = 'STAGE_CLEAR';
+  stateTimer = 100;
+  addPopup(`HEAT ${heat} CLEARED!`, canvas.width / 2, canvas.height / 2, '#00f5d4');
+  playTone(330, 0.45, 'square', 990, 0.12);
 }
 
 // One-per-heat Gas Station Refuel Check
