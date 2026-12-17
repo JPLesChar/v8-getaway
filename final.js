@@ -93,14 +93,14 @@
     ctx.setLineDash([]);
     ctx.lineDashOffset = 0;
 
-    // Main wide racing asphalt
+    // Main wide racing asphalt (widened for larger cars)
     traceOval(0);
     ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 78;
+    ctx.lineWidth = 96; // up from 78
     ctx.stroke();
 
-    // Subtle multi-lane dashed dividers
-    [-12, 12].forEach((laneOff) => {
+    // Multi-lane dashed dividers across the wider track
+    [-30, 0, 30].forEach((laneOff) => {
       traceOval(laneOff);
       ctx.setLineDash([12, 18]);
       ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)';
@@ -208,6 +208,7 @@
       ctx.save();
       ctx.translate(pt.x, pt.y);
       ctx.rotate(pt.heading);
+      ctx.scale(1.2, 1.2); // Larger cars for the widened track (try 1.15 - 1.25)
 
       // Ground drop shadow so dark cars pop off the asphalt
       ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
