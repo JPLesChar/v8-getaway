@@ -390,7 +390,7 @@
       isVIP: false,
       isPolice: false,
       color: '#38bdf8',
-      baseSpeed: 0.1030
+      baseSpeed: 0.1050
     });
 
     roster.push({
