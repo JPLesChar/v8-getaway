@@ -6,6 +6,7 @@
   const WARMUP_SPEED_MULT = 0.52;
   const WARMUP_SPACING = 0.085;
   const RACING_LANES = [-18, -6, 6, 18];
+  const AI_DIFFICULTY = 0.98; // 0.92 = easier, 0.98 = balanced Heat 4, 1.04 = tougher
 
   const finalHeat = {
     active: false,
@@ -1231,7 +1232,7 @@
       const behindLeader = Math.max(0, leader.progressScore - r.progressScore);
       const pushSurge = Math.sin(finalHeat.elapsed * 2.4 + r.name.length * 1.7) > 0.15 ? 0.06 : 0;
 
-      let aiMult = 0.98 + pushSurge + Math.min(0.08, behindLeader * 0.20);
+      let aiMult = (0.98 + pushSurge + Math.min(0.08, behindLeader * 0.20)) * AI_DIFFICULTY;
       if (drafting) aiMult += 0.06;
       if (r.lap === LAPS_TOTAL) aiMult += 0.05;
       if (r.boostTimer > 0) aiMult += 0.36;
