@@ -238,7 +238,7 @@
         ctx.fillRect(-2, 0, 4.5, 8);
       } else if (r.isPlayer) {
         // Player V8 Supercar (Electric blue + bold twin white stripes + chrome supercharger)
-        ctx.fillStyle = '#f97c00';
+        ctx.fillStyle = '#00e1ff';
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -261,8 +261,8 @@
         ctx.fillRect(10.5, -3, 4.5, 6);
       } else if (r.isVIP) {
         // Running VIP Gold Muscle Coupe
-        ctx.fillStyle = '#789600';
-        ctx.strokeStyle = '#ffffff';
+        ctx.fillStyle = '#e9e900';
+        ctx.strokeStyle = '#000000';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.roundRect(-16, -9.5, 32, 19, 4.5);
@@ -1288,6 +1288,58 @@
     if (finalHeat.phase === 'RACING') {
       for (const r of finalHeat.racers) {
         updateRacer(r, clampedDt);
+      }
+      // Push / separate overlapping cars along the track (t) and across lanes (laneOffset)
+      const minTrackGap = 0.022; // ~car length along lap progress (0..1)
+      const minLaneGap = 13;    // ~car width across lanes (scaled for 1.2x cars)
+
+      for (let i = 0; i < finalHeat.racers.length; i++) {
+        const a = finalHeat.racers[i];
+        if (a.finished || a.inPit) continue;
+
+        for (let j = i + 1; j < finalHeat.racers.length; j++) {
+          const b = finalHeat.racers[j];
+          if (b.finished || b.inPit) continue;
+
+          // Shortest signed lap distance from b to a (-0.5..0.5)
+          let dtTrack = a.t - b.t;
+          if (dtTrack > 0.5) dtTrack -= 1;
+          if (dtTrack < -0.5) dtTrack += 1;
+
+          const dLane = a.laneOffset - b.laneOffset;
+          const absTrack = Math.abs(dtTrack);
+          const absLane = Math.abs(dLane);
+
+          if (absTrack < minTrackGap && absLane < minLaneGap) {
+            const overlapX = (minTrackGap - absTrack) / minTrackGap;
+            const overlapY = (minLaneGap - absLane) / minLaneGap;
+
+            if (overlapX < overlapY) {
+              // Bumper / nose-to-tail push along track
+              const sign = dtTrack >= 0 ? 1 : -1;
+              const pushT = (minTrackGap - absTrack) * 0.5 * sign;
+              a.t = (a.t + pushT + 1) % 1;
+              b.t = (b.t - pushT + 1) % 1;
+
+              // Rear car gets nudged slightly slower, front car slightly bumped forward
+              if (sign > 0) {
+                a.speed = Math.min(a.baseSpeed * 1.12, a.speed + 0.015 * dt);
+                b.speed = Math.max(0.05, b.speed - 0.025 * dt);
+              } else {
+                b.speed = Math.min(b.baseSpeed * 1.12, b.speed + 0.015 * dt);
+                a.speed = Math.max(0.05, a.speed - 0.025 * dt);
+              }
+            } else {
+              // Door-to-door / side-by-side push across lanes
+              const sign = dLane >= 0 ? 1 : -1;
+              const pushLane = (minLaneGap - absLane) * 0.5 * sign;
+              a.laneOffset += pushLane;
+              b.laneOffset -= pushLane;
+              a.targetLaneOffset += pushLane * 0.5;
+              b.targetLaneOffset -= pushLane * 0.5;
+            }
+          }
+        }
       }
 
       resolveCarCollisions(clampedDt);
