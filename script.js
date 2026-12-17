@@ -731,28 +731,31 @@ function spawnBonusDrop() {
   }
 }
 
-function dispatchPoliceBackup(count = 1) {
-  let deployed = 0;
-  for (let i = 0; i < policeAllies.length && deployed < count; i++) {
-    const cop = policeAllies[i];
-    if (cop.state === 'STANDBY') {
-      cop.state = 'EXITING';
-      cop.patrolTimer = 840;
-      cop.x = 6.5 * TILE;
-      cop.y = 10.5 * TILE;
-      deployed++;
-    } else if (cop.state === 'ACTIVE') {
-      cop.patrolTimer = Math.max(cop.patrolTimer, 720);
-      deployed++;
-    }
+function startNewGame() {
+  if (typeof demoAI !== 'undefined' && demoAI && typeof demoAI.disable === 'function') {
+    demoAI.disable();
   }
-  if (deployed > 0) {
-    addPopup('POLICE BACKUP!', 6.5 * TILE, 9.5 * TILE, '#38bdf8');
-    playTone(580, 0.14, 'triangle', 920, 0.11);
+  if (typeof initAudio === 'function') {
+    initAudio();
+  }
+  score = 0;
+  heat = 1;
+  carsLeft = 3;
+  extraCarAwarded = false;
+  if (typeof bonusItem !== 'undefined' && bonusItem) {
+    bonusItem.active = false;
+    bonusItem.spawnCount = 0;
+  }
+  if (typeof buildMap === 'function') buildMap();
+  if (typeof resetPositions === 'function') resetPositions();
+  if (typeof updateHUD === 'function') updateHUD();
+  if (typeof overlay !== 'undefined' && overlay) overlay.classList.add('hidden');
+  gameState = 'READY';
+  stateTimer = 80;
+  if (typeof playTone === 'function') {
+    playTone(220, 0.18, 'sawtooth', 440);
   }
 }
-
-e;
 bonusItem.spawnCount = 0;
 buildMap();
 resetPositions();
