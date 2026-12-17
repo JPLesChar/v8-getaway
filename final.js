@@ -1153,10 +1153,13 @@
 
       const desiredSpeed = r.baseSpeed * speedMult;
       r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 7.5);
-    } else {
 
       // Aggressive AI: hunt boost pads, pass blocked lanes, draft, and push late
-      let desiredLane = Math.sin(finalHeat.elapsed * 1.9 + r.name.length) * 16;
+    } else {
+      const THREE_LANES = [-22, 0, 22];
+
+      // Pick a 3-lane line: bias toward an upcoming boost pad if one is close
+      let desiredLane = THREE_LANES[Math.abs(r.name.length) % THREE_LANES.length];
       let bestPadDist = 0.22;
 
       for (const b of finalHeat.boosters) {
@@ -1165,31 +1168,62 @@
         if (ahead < 0) ahead += 1;
         if (ahead > 0.004 && ahead < bestPadDist) {
           bestPadDist = ahead;
-          desiredLane = b.lane;
+          desiredLane = THREE_LANES.reduce((closest, lane) =>
+            Math.abs(lane - b.lane) < Math.abs(closest - b.lane) ? lane : closest
+          );
         }
       }
 
-      // Check for traffic ahead: draft at medium range, use 4-lane AI to pass cleanly
+      // Check for traffic ahead and switch to a clear adjacent lane among [-22, 0, 22]
       let drafting = false;
+      let blockedAhead = false;
       for (const other of finalHeat.racers) {
         if (other === r || other.finished || other.inPit) continue;
         let ahead = other.t - r.t;
         if (ahead < 0) ahead += 1;
         const laneGap = Math.abs(other.laneOffset - r.laneOffset);
 
-        if (ahead > 0.005 && ahead < 0.045 && laneGap < 12) {
+        if (ahead > 0.005 && ahead < 0.05 && laneGap < 12) {
           drafting = true;
+        }
+        if (ahead > 0.002 && ahead < 0.045 && laneGap < 11) {
+          blockedAhead = true;
         }
       }
 
       r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
       if (r.laneChangeTimer <= 0) {
-        r.targetLaneOffset = chooseBestRacingLane(r);
+        if (blockedAhead) {
+          // Pick the clearest of the 3 lanes instead of staying stuck behind a blocker
+          let bestLane = desiredLane;
+          let bestScore = -Infinity;
+          for (const lane of THREE_LANES) {
+            let clearance = 1;
+            for (const other of finalHeat.racers) {
+              if (other === r || other.finished || other.inPit) continue;
+              let ahead = other.t - r.t;
+              if (ahead < 0) ahead += 1;
+              if (ahead > -0.01 && ahead < 0.06 && Math.abs(other.laneOffset - lane) < 12) {
+                clearance -= 0.6;
+              }
+            }
+            const score = clearance - Math.abs(lane - desiredLane) * 0.005;
+            if (score > bestScore) {
+              bestScore = score;
+              bestLane = lane;
+            }
+          }
+          r.targetLaneOffset = bestLane;
+        } else {
+          r.targetLaneOffset = desiredLane;
+        }
         r.laneChangeTimer = 0.28 + Math.random() * 0.22;
       }
+
+      // Keep AI locked within the 3-lane racing band
+      r.targetLaneOffset = Math.max(-22, Math.min(22, r.targetLaneOffset));
       r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6.5);
 
-      // Competitive pace: push-to-pass surges + slipstream + final-lap charge
       const leader = finalHeat.racers.reduce(
         (best, cur) => (cur.progressScore > best.progressScore ? cur : best),
         r
@@ -1198,7 +1232,7 @@
       const pushSurge = Math.sin(finalHeat.elapsed * 2.4 + r.name.length * 1.7) > 0.15 ? 0.08 : 0;
 
       let aiMult = 1.0 + pushSurge + Math.min(0.10, behindLeader * 0.25);
-      if (drafting) aiMult += 0.06;
+      if (drafting) aiMult += 0.08; // extra momentum to pull out and pass
       if (r.lap === LAPS_TOTAL) aiMult += 0.06;
       if (r.boostTimer > 0) aiMult += 0.38;
       if (r.fuel <= 0) aiMult *= 0.48;
