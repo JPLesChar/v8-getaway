@@ -1259,63 +1259,63 @@
 
   function resolveCarCollisions(dt) {
     const racers = finalHeat.racers;
-    const MIN_DT = 0.017;   // longitudinal car length in track progress (t)
-    const MIN_LANE = 15;    // lateral car width in laneOffset pixels
+    const minLaneGap = 17;      // side-by-side minimum clearance (px) — raise to 18-20 if sides still kiss
+    const minTrackGap = 0.026;  // nose-to-tail minimum gap (0..1 track progress) — raise to 0.028-0.032 if bumpers clip
+    const trackMinLane = -36;   // outer grass/wall clamp
+    const trackMaxLane = 36;
 
-    for (let i = 0; i < racers.length; i++) {
-      const a = racers[i];
-      if (a.finished || a.inPit) continue;
+    // 3 passes prevents chain-reaction overlaps in a tight pack
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < racers.length; i++) {
+        for (let j = i + 1; j < racers.length; j++) {
+          const a = racers[i];
+          const b = racers[j];
+          if (a.finished && b.finished) continue;
 
-      for (let j = i + 1; j < racers.length; j++) {
-        const b = racers[j];
-        if (b.finished || b.inPit) continue;
+          // Shortest signed distance along the oval loop (-0.5 to 0.5)
+          let dT = a.t - b.t;
+          if (dT > 0.5) dT -= 1;
+          if (dT < -0.5) dT += 1;
 
-        // Shortest signed distance from a to b around the oval (-0.5 to +0.5)
-        let diffT = b.t - a.t;
-        if (diffT > 0.5) diffT -= 1;
-        if (diffT < -0.5) diffT += 1;
+          const dLane = a.laneOffset - b.laneOffset;
 
-        const absT = Math.abs(diffT);
-        const diffLane = b.laneOffset - a.laneOffset;
-        const absLane = Math.abs(diffLane);
+          if (Math.abs(dT) < minTrackGap && Math.abs(dLane) < minLaneGap) {
+            const overlapT = minTrackGap - Math.abs(dT);
+            const overlapLane = minLaneGap - Math.abs(dLane);
 
-        if (absT < MIN_DT && absLane < MIN_LANE) {
-          const overlapT = MIN_DT - absT;
-          const overlapLane = MIN_LANE - absLane;
+            // Normalize overlap ratios to decide whether to separate sideways or front-to-back
+            const normT = overlapT / minTrackGap;
+            const normLane = overlapLane / minLaneGap;
 
-          // Determine whether contact is mostly side-to-side or nose-to-tail
-          if (overlapLane / MIN_LANE < overlapT / MIN_DT) {
-            // Side-by-side rub: push cars apart laterally
-            const pushDir = diffLane >= 0 ? 1 : -1;
-            const push = overlapLane * 0.55;
-            a.laneOffset = Math.max(-24, Math.min(24, a.laneOffset - pushDir * push));
-            b.laneOffset = Math.max(-24, Math.min(24, b.laneOffset + pushDir * push));
-            a.targetLaneOffset = a.laneOffset;
-            b.targetLaneOffset = b.laneOffset;
-          } else {
-            // Nose-to-tail bump: separate along track & transfer momentum
-            const lead = diffT >= 0 ? b : a;
-            const trail = diffT >= 0 ? a : b;
-            const sep = overlapT * 0.55;
+            if (normLane < normT) {
+              // Side-by-side contact: hard push laterally
+              const dir = dLane >= 0 ? 1 : -1;
+              const push = overlapLane * 0.52;
+              a.laneOffset += dir * push;
+              b.laneOffset -= dir * push;
+            } else {
+              // Nose-to-tail contact: hard push along the track
+              const dir = dT >= 0 ? 1 : -1;
+              const push = overlapT * 0.52;
+              a.t = (a.t + dir * push + 1) % 1;
+              b.t = (b.t - dir * push + 1) % 1;
 
-            lead.t = (lead.t + sep) % 1;
-            trail.t = (trail.t - sep + 1) % 1;
-
-            if (trail.speed > lead.speed) {
-              const avg = (lead.speed + trail.speed) * 0.5;
-              lead.speed = Math.max(lead.speed, avg * 1.03); // bump-draft push
-              trail.speed = Math.min(trail.speed, avg * 0.96);
+              // Prevent the trailing car from immediately clipping back in
+              if (dir > 0) {
+                if (b.speed > a.speed) b.speed = a.speed * 0.96;
+              } else {
+                if (a.speed > b.speed) a.speed = b.speed * 0.96;
+              }
             }
-          }
 
-          if (a.isPlayer || b.isPlayer) {
-            playCue(150, 0.06, 'sawtooth', 90, 0.08);
+            // Keep both cars inside the 4-lane asphalt bounds
+            a.laneOffset = Math.max(trackMinLane, Math.min(trackMaxLane, a.laneOffset));
+            b.laneOffset = Math.max(trackMinLane, Math.min(trackMaxLane, b.laneOffset));
           }
         }
       }
     }
   }
-
 
   function update(dt = 1 / 60) {
     if (!finalHeat.active) return;
