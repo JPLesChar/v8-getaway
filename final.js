@@ -1534,6 +1534,67 @@
 
     ctx.restore();
   }
+  function drawInnerOvalHUD(ctx, canvas) {
+    if (!finalHeat || !Array.isArray(finalHeat.racers) || finalHeat.racers.length === 0) return;
+
+    const cx = canvas.width * 0.5;
+    const cy = canvas.height * 0.52;
+
+    const sorted = finalHeat.racers
+      .filter((r) => !r.isPaceCar)
+      .slice()
+      .sort((a, b) => {
+        const aScore = (a.lap || 0) + (a.t || 0);
+        const bScore = (b.lap || 0) + (b.t || 0);
+        return bScore - aScore;
+      });
+
+    const player =
+      finalHeat.racers.find((r) => r.isPlayer || r.id === 'player') ||
+      sorted[0];
+
+    ctx.save();
+    ctx.textAlign = 'center';
+
+    // Top 3 intermediate standings
+    ctx.font = 'bold 12px Courier New';
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText('TOP 3', cx, cy - 36);
+
+    const medals = ['#ffd166', '#e2e8f0', '#cd7f32'];
+    sorted.slice(0, 3).forEach((r, idx) => {
+      const isPlayer = r === player;
+      const label = isPlayer ? 'YOU' : (r.name || r.id || `CAR ${idx + 1}`);
+      const lapDisplay = Math.min(finalHeat.lapsTotal || 8, (r.lap || 0) + 1);
+      ctx.font = isPlayer ? 'bold 13px Courier New' : '12px Courier New';
+      ctx.fillStyle = isPlayer ? '#00f5d4' : medals[idx];
+      ctx.fillText(`${idx + 1}. ${label}  L${lapDisplay}`, cx, cy - 18 + idx * 16);
+    });
+
+    // Fuel gauge (0–100)
+    const fuel = Math.max(0, Math.min(100, typeof player?.fuel === 'number' ? player.fuel : 100));
+    const pct = fuel / 100;
+    const barW = 120;
+    const barH = 10;
+    const barX = cx - barW / 2;
+    const barY = cy + 34;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fillRect(barX, barY, barW, barH);
+
+    ctx.fillStyle = pct > 0.5 ? '#4ade80' : pct > 0.25 ? '#ffbe0b' : '#ef4444';
+    ctx.fillRect(barX, barY, barW * pct, barH);
+
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(barX, barY, barW, barH);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 10px Courier New';
+    ctx.fillText(`FUEL ${Math.round(fuel)}%`, cx, barY + barH + 13);
+
+    ctx.restore();
+  }
 
   function draw(ctx, canvas) {
     if (!finalHeat.active) return;
@@ -1543,6 +1604,7 @@
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     drawTrack(ctx, canvas);
+    drawInnerOvalHUD(ctx, canvas);
     drawCars(ctx, canvas);
     drawHud(ctx, canvas);
     drawCountdownOverlay(ctx, canvas);
