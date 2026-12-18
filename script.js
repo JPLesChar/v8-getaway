@@ -1132,8 +1132,18 @@ function updatePlayer() {
 } // <-- closing brace of updatePlayer
 
 function dispatchPoliceBackup(count = 1) {
+  let dispatched = 0;
+  for (const cop of policeAllies) {
+    if (dispatched >= count) break;
+    if (cop.state === 'STANDBY') {
+      cop.state = 'EXITING';
+      cop.patrolTimer = 720; // ~12s at 60 FPS
+      dispatched++;
+    }
+  }
+
   if (typeof addPopup === 'function' && typeof player !== 'undefined') {
-    addPopup(`BACKUP +${count}`, player.x, player.y - 28, '#38bdf8');
+    addPopup(`BACKUP +${dispatched || count}`, player.x, player.y - 28, '#38bdf8');
   }
   if (typeof playTone === 'function') {
     playTone(520, 0.14, 'triangle', 780, 0.08);
