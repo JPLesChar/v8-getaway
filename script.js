@@ -759,7 +759,6 @@ bonusItem.spawnCount = 0;
 buildMap();
 resetPositions();
 updateHUD();
-if (overlay) overlay.classList.add('hidden');
 gameState = 'READY';
 stateTimer = 80;
 playTone(220, 0.18, 'sawtooth', 440);
