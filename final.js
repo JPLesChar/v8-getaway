@@ -396,7 +396,7 @@
 
     roster.push({
       id: 'vip',
-      name: 'RUNNING VIP',
+      name: 'VIP',
       isPlayer: false,
       isVIP: true,
       isPolice: false,
