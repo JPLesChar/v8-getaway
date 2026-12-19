@@ -1360,6 +1360,13 @@
   }
 
   function update(dt = 1 / 60) {
+    function awardLiveFinalPoints(pts) {
+      const amount = Math.floor(Number(pts) || 0);
+      if (amount <= 0 || finalHeat.isDemoMode) return;
+      if (typeof window.addGameScore === 'function') {
+        window.addGameScore(amount);
+      }
+    }
     if (!finalHeat.active) return;
 
     const clampedDt = Math.min(dt, 0.05);
@@ -1404,6 +1411,35 @@
       resolveCarCollisions(clampedDt);
       const ranked = [...finalHeat.racers].sort((a, b) => b.progressScore - a.progressScore);
       const player = finalHeat.racers.find((r) => r.isPlayer);
+
+      if (player && !player.finished && !finalHeat.isDemoMode) {
+        if (player._lastScoredLap === undefined) {
+          player._lastScoredLap = player.lap || 1;
+        } else if (player.lap > player._lastScoredLap) {
+          awardLiveFinalPoints(500);
+          player._lastScoredLap = player.lap;
+        }
+
+        const playerRank = ranked.indexOf(player); // 0 = 1st, 1 = 2nd, etc.
+        if (player._lastRank === undefined) {
+          player._lastRank = playerRank;
+        } else if (playerRank >= 0 && playerRank < player._lastRank) {
+          const positionsGained = player._lastRank - playerRank;
+          awardLiveFinalPoints(positionsGained * 250);
+          player._lastRank = playerRank;
+        } else if (playerRank > player._lastRank) {
+          player._lastRank = playerRank;
+        }
+
+        player._scoreTickTimer = (player._scoreTickTimer || 0) + clampedDt;
+        if (player._scoreTickTimer >= 1.0) {
+          player._scoreTickTimer -= 1.0;
+          if (playerRank === 0) awardLiveFinalPoints(100);
+          else if (playerRank === 1) awardLiveFinalPoints(60);
+          else if (playerRank === 2) awardLiveFinalPoints(30);
+        }
+      }
+
       const hasRacers = Array.isArray(finalHeat.racers) && finalHeat.racers.length > 0;
       const allDone = hasRacers && finalHeat.racers.every((r) => r.finished);
 

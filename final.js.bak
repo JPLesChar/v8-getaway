@@ -1341,6 +1341,13 @@
       }
     }
   }
+  function awardLiveFinalPoints(pts) {
+    const amount = Math.floor(Number(pts) || 0);
+    if (amount <= 0 || finalHeat.isDemoMode) return;
+    if (typeof window.addGameScore === 'function') {
+      window.addGameScore(amount);
+    }
+  }
 
   function update(dt = 1 / 60) {
     if (!finalHeat.active) return;
