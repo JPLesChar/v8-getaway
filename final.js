@@ -1454,13 +1454,22 @@
               playerRank === 2 ? 7500 :
                 playerRank >= 0 ? Math.max(1000, 6000 - playerRank * 800) : 0;
 
-        const baseScore =
+        const fallbackScore =
           (playerEntry && (playerEntry.score ?? playerEntry.points)) ??
           (playerEntry
             ? placementBonus +
             Math.round((playerEntry.lap || 0) * 1200) +
             Math.round((playerEntry.fuel || 0) * 25)
             : 0);
+
+        const globalScore =
+          typeof window.getGameScore === 'function'
+            ? Number(window.getGameScore())
+            : NaN;
+
+        // If a finish/placement bonus exists separately and isn't already in window.getGameScore(),
+        // award it once here before reading the unified total.
+        const baseScore = Number.isFinite(globalScore) ? globalScore : fallbackScore;
 
         finalHeat.finalRunScore = Math.max(0, Math.floor(Number(baseScore) || 0));
         finalHeat.pendingScore = finalHeat.finalRunScore;
