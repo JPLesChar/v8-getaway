@@ -1468,7 +1468,7 @@
     } else if (finalHeat.phase === 'PODIUM') {
       finalHeat.podiumTimer = Math.max(0, (finalHeat.podiumTimer || 0) - clampedDt);
       if (finalHeat.podiumTimer <= 0) {
-        finalHeat.standingsTimer = finalHeat.standingsTimer || 4.5;
+        finalHeat.standingsTimer = 4.5;
         finalHeat.phase = 'HIGH_SCORES';
       }
     } else if (finalHeat.phase === 'HIGH_SCORES' && !finalHeat.highScoreHandled) {
@@ -1476,6 +1476,9 @@
       if (finalHeat.standingsTimer <= 0) {
         finalHeat.highScoreHandled = true;
         if (typeof qualifiesForHighScore === 'function' && qualifiesForHighScore(finalHeat.finalRunScore || 0)) {
+          finalHeat.entryInitials = ['A', 'A', 'A'];
+          finalHeat.entryIndex = 0;
+          finalHeat.highScoreTimer = 15;
           finalHeat.phase = 'NAME_ENTRY';
         } else {
           cleanup();
@@ -1485,19 +1488,7 @@
           }
         }
       }
-
-    } else if (finalHeat.phase === 'PODIUM') {
-      finalHeat.podiumTimer = Math.max(0, (finalHeat.podiumTimer || 0) - clampedDt);
-      if (finalHeat.podiumTimer <= 0) {
-        cleanup();
-        finalHeat.phase = 'IDLE';
-        if (typeof window.finishFinalHeatToDemo === 'function') {
-          window.finishFinalHeatToDemo();
-        }
-        return;
-      }
     }
-
 
     if (finalHeat.active) {
       updateNascarAudio();
@@ -1868,10 +1859,13 @@
     if (!finalHeat.active) return false;
 
     if (finalHeat.phase === 'NAME_ENTRY') {
+      if (!Array.isArray(finalHeat.entryInitials) || finalHeat.entryInitials.length < 3) {
+        finalHeat.entryInitials = ['A', 'A', 'A'];
+      }
       const key = e.key;
       if (/^[a-z0-9]$/i.test(key)) {
         e.preventDefault();
-        const idx = finalHeat.entryIndex || 0;
+        const idx = Math.max(0, Math.min(2, finalHeat.entryIndex || 0));
         finalHeat.entryInitials[idx] = key.toUpperCase();
         finalHeat.entryIndex = Math.min(2, idx + 1);
         finalHeat.highScoreTimer = 15;
