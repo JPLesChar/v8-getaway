@@ -1364,6 +1364,15 @@
       const amount = Math.floor(Number(pts) || 0);
       if (amount <= 0 || finalHeat.isDemoMode) return;
       if (typeof window.addGameScore === 'function') {
+        window.syncHighScore = (val) => {
+          const next = Math.max(highScore, Math.floor(Number(val) || 0));
+          if (next !== highScore) {
+            highScore = next;
+            localStorage.setItem('muscle_heist_high', highScore);
+            if (highScoreEl) highScoreEl.textContent = formatScore(highScore);
+          }
+          return highScore;
+        };
         window.addGameScore(amount);
       }
     }
@@ -1793,21 +1802,26 @@
   }
 
   function loadHighScores() {
+    let board;
     try {
-      const raw = window.localStorage.getItem(HIGH_SCORE_STORAGE_KEY);
-      if (!raw) return DEFAULT_HIGH_SCORES.slice();
-      return normalizeHighScores(JSON.parse(raw));
-    } catch (_) {
-      return DEFAULT_HIGH_SCORES.slice();
+      const raw = localStorage.getItem(HIGH_SCORE_STORAGE_KEY);
+      board = raw ? normalizeHighScores(JSON.parse(raw)) : DEFAULT_HIGH_SCORES.slice();
+    } catch {
+      board = DEFAULT_HIGH_SCORES.slice();
     }
+    if (board.length > 0 && typeof window.syncHighScore === 'function') {
+      window.syncHighScore(board[0].score);
+    }
+    return board;
   }
 
   function saveHighScores(scores) {
     const normalized = normalizeHighScores(scores);
     try {
-      window.localStorage.setItem(HIGH_SCORE_STORAGE_KEY, JSON.stringify(normalized));
-    } catch (_) {
-      // Ignore storage quota / privacy-mode failures
+      localStorage.setItem(HIGH_SCORE_STORAGE_KEY, JSON.stringify(normalized));
+    } catch { }
+    if (normalized.length > 0 && typeof window.syncHighScore === 'function') {
+      window.syncHighScore(normalized[0].score);
     }
     return normalized;
   }
