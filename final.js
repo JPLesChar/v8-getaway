@@ -1641,5 +1641,78 @@
       return finalHeat;
     }
   };
+  const HIGH_SCORE_STORAGE_KEY = 'v8Getaway_highScores_v1';
+  const MAX_HIGH_SCORES = 5;
+  const DEFAULT_HIGH_SCORES = [
+    { initials: 'V8R', score: 15000 },
+    { initials: 'ACE', score: 10000 },
+    { initials: 'NIT', score: 7500 },
+    { initials: 'DRF', score: 5000 },
+    { initials: 'COP', score: 2500 },
+  ];
+
+  function normalizeHighScores(list) {
+    if (!Array.isArray(list)) return DEFAULT_HIGH_SCORES.slice();
+    return list
+      .filter((entry) => entry && typeof entry.score === 'number' && Number.isFinite(entry.score))
+      .map((entry) => ({
+        initials: String(entry.initials || 'AAA')
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '')
+          .slice(0, 3)
+          .padEnd(3, 'A'),
+        score: Math.max(0, Math.floor(entry.score)),
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_HIGH_SCORES);
+  }
+
+  function loadHighScores() {
+    try {
+      const raw = window.localStorage.getItem(HIGH_SCORE_STORAGE_KEY);
+      if (!raw) return DEFAULT_HIGH_SCORES.slice();
+      return normalizeHighScores(JSON.parse(raw));
+    } catch (_) {
+      return DEFAULT_HIGH_SCORES.slice();
+    }
+  }
+
+  function saveHighScores(scores) {
+    const normalized = normalizeHighScores(scores);
+    try {
+      window.localStorage.setItem(HIGH_SCORE_STORAGE_KEY, JSON.stringify(normalized));
+    } catch (_) {
+      // Ignore storage quota / privacy-mode failures
+    }
+    return normalized;
+  }
+
+  function qualifiesForHighScore(score) {
+    if (typeof score !== 'number' || !Number.isFinite(score) || score <= 0) return false;
+    const board = loadHighScores();
+    if (board.length < MAX_HIGH_SCORES) return true;
+    return score > board[board.length - 1].score;
+  }
+
+  // DevTools smoke helper for Step 1 (doesn't alter active race state unless called)
+  window.testHighScore = function (fakeScore = 20000) {
+    const numericScore = Number(fakeScore) || 0;
+    const board = loadHighScores();
+    const qualifies = qualifiesForHighScore(numericScore);
+
+    if (typeof finalHeat === 'object' && finalHeat) {
+      finalHeat.finalRunScore = numericScore;
+      finalHeat.highScores = board;
+      finalHeat.entryInitials = ['A', 'A', 'A'];
+      finalHeat.entryIndex = 0;
+      finalHeat.highScoreTimer = 8;
+    }
+
+    return {
+      score: numericScore,
+      qualifies,
+      board,
+    };
+  };
 })();
 
