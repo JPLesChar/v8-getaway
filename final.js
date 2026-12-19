@@ -1647,7 +1647,8 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = '#94a3b8';
       ctx.font = '15px monospace';
-      ctx.fillText('PRESS ENTER TO CONTINUE', w / 2, h * 0.72);
+      ctx.fillText('', w / 2, h * 0.72);
+      //PRESS ENTER TO CONTINUE
     }
 
     ctx.restore();
