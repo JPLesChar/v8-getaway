@@ -1294,8 +1294,8 @@
 
   function resolveCarCollisions(dt) {
     const racers = finalHeat.racers;
-    const minLaneGap = 22;      // side-by-side clearance (px) — raise to 24-26 if doors/wheels touch
-    const minTrackGap = 0.036;  // nose-to-tail gap (0..1 around oval) — raise to 0.042 if bumpers touch
+    const minLaneGap = 24;      // slightly wider side-by-side clearance (px)
+    const minTrackGap = 0.040;  // slightly wider nose-to-tail gap
     const trackMinLane = -34;
     const trackMaxLane = 34;
 
@@ -1304,7 +1304,7 @@
         for (let j = i + 1; j < racers.length; j++) {
           const a = racers[i];
           const b = racers[j];
-          if (a.finished && b.finished) continue;
+          if ((a.finished && b.finished) || a.inPit || b.inPit) continue;
 
           let dT = a.t - b.t;
           if (dT > 0.5) dT -= 1;
@@ -1318,15 +1318,32 @@
 
             if (overlapLane / minLaneGap < overlapT / minTrackGap) {
               const dir = dLane >= 0 ? 1 : -1;
-              const push = overlapLane * 0.55;
+              const push = overlapLane * 0.6;
               a.laneOffset += dir * push;
               b.laneOffset -= dir * push;
-              a.targetLaneOffset = Math.max(trackMinLane, Math.min(trackMaxLane, a.targetLaneOffset + dir * push * 0.5));
-              b.targetLaneOffset = Math.max(trackMinLane, Math.min(trackMaxLane, b.targetLaneOffset - dir * push * 0.5));
 
+              // If one car hits the wall, push the other car the full remaining gap
+              if (a.laneOffset > trackMaxLane) {
+                b.laneOffset -= (a.laneOffset - trackMaxLane);
+                a.laneOffset = trackMaxLane;
+              } else if (a.laneOffset < trackMinLane) {
+                b.laneOffset += (trackMinLane - a.laneOffset);
+                a.laneOffset = trackMinLane;
+              }
+              if (b.laneOffset > trackMaxLane) {
+                a.laneOffset -= (b.laneOffset - trackMaxLane);
+                b.laneOffset = trackMaxLane;
+              } else if (b.laneOffset < trackMinLane) {
+                a.laneOffset += (trackMinLane - b.laneOffset);
+                b.laneOffset = trackMinLane;
+              }
+
+              // Keep AI from snapping right back into the overlap
+              if (!a.isPlayer) a.targetLaneOffset = a.laneOffset;
+              if (!b.isPlayer) b.targetLaneOffset = b.laneOffset;
             } else {
               const dir = dT >= 0 ? 1 : -1;
-              const push = overlapT * 0.55;
+              const push = overlapT * 0.6;
               a.t = (a.t + dir * push + 1) % 1;
               b.t = (b.t - dir * push + 1) % 1;
 
