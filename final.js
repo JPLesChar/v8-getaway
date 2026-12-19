@@ -1695,24 +1695,165 @@
   }
 
   // DevTools smoke helper for Step 1 (doesn't alter active race state unless called)
-  window.testHighScore = function (fakeScore = 20000) {
-    const numericScore = Number(fakeScore) || 0;
-    const board = loadHighScores();
-    const qualifies = qualifiesForHighScore(numericScore);
+  const HIGH_SCORE_INITIAL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
-    if (typeof finalHeat === 'object' && finalHeat) {
-      finalHeat.finalRunScore = numericScore;
-      finalHeat.highScores = board;
-      finalHeat.entryInitials = ['A', 'A', 'A'];
-      finalHeat.entryIndex = 0;
-      finalHeat.highScoreTimer = 8;
+  function initHighScoreFlow(score) {
+    const numericScore = Math.max(0, Math.floor(Number(score) || 0));
+    const board = loadHighScores();
+    finalHeat.finalRunScore = numericScore;
+    finalHeat.highScores = board;
+    finalHeat.entryInitials = ['A', 'A', 'A'];
+    finalHeat.entryIndex = 0;
+    finalHeat.highScoreTimer = 15;
+    finalHeat.phase = qualifiesForHighScore(numericScore) ? 'NAME_ENTRY' : 'HIGH_SCORES';
+  }
+
+  function cycleInitialLetter(delta) {
+    const idx = finalHeat.entryIndex || 0;
+    const current = finalHeat.entryInitials?.[idx] || 'A';
+    const pos = HIGH_SCORE_INITIAL_CHARS.indexOf(current);
+    const nextPos = (pos + delta + HIGH_SCORE_INITIAL_CHARS.length) % HIGH_SCORE_INITIAL_CHARS.length;
+    finalHeat.entryInitials[idx] = HIGH_SCORE_INITIAL_CHARS[nextPos];
+    finalHeat.highScoreTimer = 15;
+  }
+
+  function commitHighScoreEntry() {
+    const initials = (finalHeat.entryInitials || ['A', 'A', 'A']).join('');
+    const nextBoard = loadHighScores().concat({
+      initials,
+      score: finalHeat.finalRunScore || 0,
+    });
+    finalHeat.highScores = saveHighScores(nextBoard);
+    finalHeat.phase = 'HIGH_SCORES';
+    finalHeat.highScoreTimer = 8;
+  }
+
+  function finishHighScoreFlow() {
+    finalHeat.phase = 'PODIUM';
+    finalHeat.highScoreTimer = 0;
+    if (typeof window.finishFinalHeatToDemo === 'function') {
+      window.finishFinalHeatToDemo();
     }
+  }
+
+  function handleHighScoreKeyDown(e) {
+    // ...keep your full handler here...
+  }
+
+  window.testHighScore = function (fakeScore = 20000) {
+    if (typeof finalHeat !== 'object' || !finalHeat) return null;
+
+    finalHeat.active = true;
+    initHighScoreFlow(fakeScore);
 
     return {
-      score: numericScore,
-      qualifies,
-      board,
+      score: finalHeat.finalRunScore,
+      phase: finalHeat.phase,
+      board: finalHeat.highScores,
     };
   };
+
+  function initHighScoreFlow(score) {
+    const numericScore = Math.max(0, Math.floor(Number(score) || 0));
+    const board = loadHighScores();
+    finalHeat.finalRunScore = numericScore;
+    finalHeat.highScores = board;
+    finalHeat.entryInitials = ['A', 'A', 'A'];
+    finalHeat.entryIndex = 0;
+    finalHeat.highScoreTimer = 15;
+    finalHeat.phase = qualifiesForHighScore(numericScore) ? 'NAME_ENTRY' : 'HIGH_SCORES';
+  }
+
+  function cycleInitialLetter(delta) {
+    const idx = finalHeat.entryIndex || 0;
+    const current = finalHeat.entryInitials?.[idx] || 'A';
+    const pos = HIGH_SCORE_INITIAL_CHARS.indexOf(current);
+    const nextPos = (pos + delta + HIGH_SCORE_INITIAL_CHARS.length) % HIGH_SCORE_INITIAL_CHARS.length;
+    finalHeat.entryInitials[idx] = HIGH_SCORE_INITIAL_CHARS[nextPos];
+    finalHeat.highScoreTimer = 15;
+  }
+
+  function commitHighScoreEntry() {
+    const initials = (finalHeat.entryInitials || ['A', 'A', 'A']).join('');
+    const nextBoard = loadHighScores().concat({
+      initials,
+      score: finalHeat.finalRunScore || 0,
+    });
+    finalHeat.highScores = saveHighScores(nextBoard);
+    finalHeat.phase = 'HIGH_SCORES';
+    finalHeat.highScoreTimer = 8;
+  }
+
+  function finishHighScoreFlow() {
+    finalHeat.phase = 'PODIUM'; // or 'DONE' / demo handoff matching your finalHeat reset
+    finalHeat.highScoreTimer = 0;
+    if (typeof window.finishFinalHeatToDemo === 'function') {
+      window.finishFinalHeatToDemo();
+    }
+  }
+
+  function handleHighScoreKeyDown(e) {
+    if (!finalHeat.active) return false;
+
+    if (finalHeat.phase === 'NAME_ENTRY') {
+      const key = e.key;
+      if (/^[a-z0-9]$/i.test(key)) {
+        e.preventDefault();
+        const idx = finalHeat.entryIndex || 0;
+        finalHeat.entryInitials[idx] = key.toUpperCase();
+        finalHeat.entryIndex = Math.min(2, idx + 1);
+        finalHeat.highScoreTimer = 15;
+        return true;
+      }
+      if (key === 'ArrowUp' || key === 'w' || key === 'W') {
+        e.preventDefault();
+        cycleInitialLetter(1);
+        return true;
+      }
+      if (key === 'ArrowDown' || key === 's' || key === 'S') {
+        e.preventDefault();
+        cycleInitialLetter(-1);
+        return true;
+      }
+      if (key === 'ArrowLeft' || key === 'a' || key === 'A' || key === 'Backspace') {
+        e.preventDefault();
+        finalHeat.entryIndex = Math.max(0, (finalHeat.entryIndex || 0) - 1);
+        finalHeat.highScoreTimer = 15;
+        return true;
+      }
+      if (key === 'ArrowRight' || key === 'd' || key === 'D') {
+        e.preventDefault();
+        finalHeat.entryIndex = Math.min(2, (finalHeat.entryIndex || 0) + 1);
+        finalHeat.highScoreTimer = 15;
+        return true;
+      }
+      if (key === 'Enter') {
+        e.preventDefault();
+        commitHighScoreEntry();
+        return true;
+      }
+      if (key === 'Escape') {
+        e.preventDefault();
+        finalHeat.phase = 'HIGH_SCORES';
+        finalHeat.highScoreTimer = 8;
+        return true;
+      }
+      return false;
+    }
+
+    if (finalHeat.phase === 'HIGH_SCORES') {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+        e.preventDefault();
+        finishHighScoreFlow();
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    handleHighScoreKeyDown(e);
+  });
 })();
 
