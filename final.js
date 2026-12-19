@@ -1608,6 +1608,67 @@
     ctx.restore();
   }
 
+  function drawHighScoreOverlay(ctx, canvas) {
+    const w = canvas.width;
+    const h = canvas.height;
+    const board = Array.isArray(finalHeat.highScores) ? finalHeat.highScores : [];
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.86)';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#facc15';
+    ctx.font = 'bold 32px monospace';
+
+    if (finalHeat.phase === 'NAME_ENTRY') {
+      ctx.fillText('NEW HIGH SCORE!', w / 2, h * 0.22);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '20px monospace';
+      ctx.fillText(`SCORE: ${finalHeat.pendingScore ?? 0}`, w / 2, h * 0.30);
+
+      const initials = Array.isArray(finalHeat.entryInitials)
+        ? finalHeat.entryInitials
+        : ['A', 'A', 'A'];
+      const activeIdx = finalHeat.entryIndex || 0;
+
+      for (let i = 0; i < 3; i++) {
+        const x = w / 2 + (i - 1) * 70;
+        const y = h * 0.48;
+        ctx.strokeStyle = i === activeIdx ? '#facc15' : '#64748b';
+        ctx.lineWidth = i === activeIdx ? 3 : 1.5;
+        ctx.strokeRect(x - 24, y - 34, 48, 52);
+
+        ctx.fillStyle = i === activeIdx ? '#facc15' : '#f8fafc';
+        ctx.font = 'bold 34px monospace';
+        ctx.fillText(initials[i] || 'A', x, y + 6);
+      }
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '15px monospace';
+      ctx.fillText('ARROWS / A-Z TO EDIT  •  ENTER TO SAVE', w / 2, h * 0.64);
+    } else if (finalHeat.phase === 'HIGH_SCORES') {
+      ctx.fillText('HIGH SCORES', w / 2, h * 0.22);
+
+      ctx.font = '22px monospace';
+      board.slice(0, 5).forEach((entry, idx) => {
+        const y = h * 0.34 + idx * 42;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.textAlign = 'left';
+        ctx.fillText(`${idx + 1}. ${entry.initials}`, w / 2 - 130, y);
+        ctx.textAlign = 'right';
+        ctx.fillText(`${entry.score}`, w / 2 + 130, y);
+      });
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '15px monospace';
+      ctx.fillText('PRESS ENTER TO CONTINUE', w / 2, h * 0.72);
+    }
+
+    ctx.restore();
+  }
   function draw(ctx, canvas) {
     if (!finalHeat.active) return;
 
@@ -1623,6 +1684,8 @@
 
     if (finalHeat.phase === 'PODIUM') {
       drawPodium(ctx, canvas);
+    } else if (finalHeat.phase === 'NAME_ENTRY' || finalHeat.phase === 'HIGH_SCORES') {
+      drawHighScoreOverlay(ctx, canvas);
     }
 
     ctx.restore();
