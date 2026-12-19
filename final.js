@@ -1471,21 +1471,17 @@
         finalHeat.standingsTimer = 4.5;
         finalHeat.phase = 'HIGH_SCORES';
       }
-    } else if (finalHeat.phase === 'HIGH_SCORES' && !finalHeat.highScoreHandled) {
-      finalHeat.standingsTimer = Math.max(0, (finalHeat.standingsTimer || 0) - clampedDt);
-      if (finalHeat.standingsTimer <= 0) {
-        finalHeat.highScoreHandled = true;
-        if (typeof qualifiesForHighScore === 'function' && qualifiesForHighScore(finalHeat.finalRunScore || 0)) {
-          finalHeat.entryInitials = ['A', 'A', 'A'];
-          finalHeat.entryIndex = 0;
-          finalHeat.highScoreTimer = 15;
-          finalHeat.phase = 'NAME_ENTRY';
-        } else {
-          cleanup();
-          finalHeat.phase = 'IDLE';
-          if (typeof window.finishFinalHeatToDemo === 'function') {
-            window.finishFinalHeatToDemo();
-          }
+    } else if (finalHeat.phase === 'HIGH_SCORES' && finalHeat.highScoreHandled) {
+      if (typeof finalHeat.postChartTimer !== 'number') {
+        finalHeat.postChartTimer = 10.0;
+      }
+      finalHeat.postChartTimer = Math.max(0, finalHeat.postChartTimer - clampedDt);
+      if (finalHeat.postChartTimer <= 0) {
+        finalHeat.postChartTimer = null;
+        cleanup();
+        finalHeat.phase = 'IDLE';
+        if (typeof window.finishFinalHeatToDemo === 'function') {
+          window.finishFinalHeatToDemo();
         }
       }
     }
