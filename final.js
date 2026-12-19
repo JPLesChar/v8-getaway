@@ -1436,26 +1436,56 @@
       resolveCarCollisions(clampedDt);
       const ranked = [...finalHeat.racers].sort((a, b) => b.progressScore - a.progressScore);
       const player = finalHeat.racers.find((r) => r.isPlayer);
-      const allDone = finalHeat.racers.every((r) => r.finished);
+      const hasRacers = Array.isArray(finalHeat.racers) && finalHeat.racers.length > 0;
+      const allDone = hasRacers && finalHeat.racers.every((r) => r.finished);
 
-      if ((player && player.finished) || allDone) {
+      if (hasRacers && ((player && player.finished) || allDone)) {
         finalHeat.podium = ranked.slice(0, 3);
         const playerEntry = ranked.find((r) => r && r.isPlayer);
-        const runScore =
-          (playerEntry && (playerEntry.score ?? playerEntry.points)) ??
-          finalHeat.finalRunScore ??
-          0;
-        if (!finalHeat.highScoreHandled) {
-          finalHeat.highScoreHandled = true;
-          initHighScoreFlow(runScore);
-        }
+        const playerRank = ranked.findIndex((r) => r && r.isPlayer);
+        const placementBonus =
+          playerRank === 0 ? 15000 :
+            playerRank === 1 ? 10000 :
+              playerRank === 2 ? 7500 :
+                playerRank >= 0 ? Math.max(1000, 6000 - playerRank * 800) : 0;
 
+        const baseScore =
+          (playerEntry && (playerEntry.score ?? playerEntry.points)) ??
+          (playerEntry
+            ? placementBonus +
+            Math.round((playerEntry.lap || 0) * 1200) +
+            Math.round((playerEntry.fuel || 0) * 25)
+            : 0);
+
+        const runScore = Math.max(0, Math.floor(Number(baseScore) || 0));
+        finalHeat.finalRunScore = runScore;
+        finalHeat.highScoreHandled = false;
         finalHeat.podiumTimer = 6.0;
-        if (finalHeat.phase !== 'NAME_ENTRY' && finalHeat.phase !== 'HIGH_SCORES') {
-          finalHeat.phase = 'PODIUM';
-        }
+        finalHeat.standingsTimer = 4.5;
+        finalHeat.phase = 'PODIUM';
         playVictoryFanfare();
       }
+    } else if (finalHeat.phase === 'PODIUM') {
+      finalHeat.podiumTimer = Math.max(0, (finalHeat.podiumTimer || 0) - clampedDt);
+      if (finalHeat.podiumTimer <= 0) {
+        finalHeat.standingsTimer = finalHeat.standingsTimer || 4.5;
+        finalHeat.phase = 'HIGH_SCORES';
+      }
+    } else if (finalHeat.phase === 'HIGH_SCORES' && !finalHeat.highScoreHandled) {
+      finalHeat.standingsTimer = Math.max(0, (finalHeat.standingsTimer || 0) - clampedDt);
+      if (finalHeat.standingsTimer <= 0) {
+        finalHeat.highScoreHandled = true;
+        if (typeof qualifiesForHighScore === 'function' && qualifiesForHighScore(finalHeat.finalRunScore || 0)) {
+          finalHeat.phase = 'NAME_ENTRY';
+        } else {
+          cleanup();
+          finalHeat.phase = 'IDLE';
+          if (typeof window.finishFinalHeatToDemo === 'function') {
+            window.finishFinalHeatToDemo();
+          }
+        }
+      }
+
     } else if (finalHeat.phase === 'PODIUM') {
       finalHeat.podiumTimer = Math.max(0, (finalHeat.podiumTimer || 0) - clampedDt);
       if (finalHeat.podiumTimer <= 0) {
