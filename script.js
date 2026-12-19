@@ -653,6 +653,9 @@ function addScore(pts, popupX = null, popupY = null, color = '#ffbe0b') {
   updateHUD();
 }
 
+window.getGameScore = () => score;
+window.addGameScore = (pts) => addScore(pts);
+
 function addPopup(text, x, y, color = '#ffffff') {
   floatingPopups.push({ text, x, y, color, timer: 55 });
 }
@@ -1862,8 +1865,15 @@ function drawPoliceAlly(cop) {
 }
 
 function draw() {
-  if (gameState === 'FINAL_HEAT' && window.finalHeat && window.finalHeat.state.active) {
-    window.finalHeat.draw(ctx, canvas);
+  const fh = window.finalHeat;
+  const fhPhase = fh && fh.state ? fh.state.phase : null;
+  const inHighScoreFlow =
+    fhPhase === 'NAME_ENTRY' ||
+    fhPhase === 'HIGH_SCORES' ||
+    fhPhase === 'PODIUM';
+
+  if (fh && fh.state && fh.state.active && (gameState === 'FINAL_HEAT' || inHighScoreFlow)) {
+    fh.draw(ctx, canvas);
     return;
   }
 

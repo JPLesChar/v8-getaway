@@ -391,7 +391,7 @@
       isVIP: false,
       isPolice: false,
       color: '#38bdf8',
-      baseSpeed: 0.1050
+      baseSpeed: 0.1040
     });
 
     roster.push({
@@ -401,7 +401,7 @@
       isVIP: true,
       isPolice: false,
       color: '#facc15',
-      baseSpeed: 0.1080
+      baseSpeed: 0.1095
     });
 
     // Exact 3 Rival Gangster Skull Cruisers from Heats 1-3
@@ -992,11 +992,11 @@
         r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
         if (r.laneChangeTimer <= 0) {
           r.targetLaneOffset = chooseBestRacingLane(r);
-          r.laneChangeTimer = 0.28 + Math.random() * 0.22;
+          r.laneChangeTimer = 1.6 + Math.random() * 1.4;
         }
 
         // Smoothly move into the chosen lane
-        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 5.5);
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 2.2);
 
         // Ease off slightly if boxed in directly behind another car
         for (let i = 0; i < finalHeat.racers.length; i++) {
@@ -1064,7 +1064,7 @@
         r.laneChangeTimer = 0.28 + Math.random() * 0.22;
       }
 
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 5.5);
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 2.2);
 
       for (let i = 0; i < finalHeat.racers.length; i++) {
         const other = finalHeat.racers[i];
@@ -1294,8 +1294,8 @@
 
   function resolveCarCollisions(dt) {
     const racers = finalHeat.racers;
-    const minLaneGap = 22;      // side-by-side clearance (px) — raise to 24-26 if doors/wheels touch
-    const minTrackGap = 0.036;  // nose-to-tail gap (0..1 around oval) — raise to 0.042 if bumpers touch
+    const minLaneGap = 24;      // slightly wider side-by-side clearance (px)
+    const minTrackGap = 0.040;  // slightly wider nose-to-tail gap
     const trackMinLane = -34;
     const trackMaxLane = 34;
 
@@ -1304,7 +1304,7 @@
         for (let j = i + 1; j < racers.length; j++) {
           const a = racers[i];
           const b = racers[j];
-          if (a.finished && b.finished) continue;
+          if ((a.finished && b.finished) || a.inPit || b.inPit) continue;
 
           let dT = a.t - b.t;
           if (dT > 0.5) dT -= 1;
@@ -1318,12 +1318,32 @@
 
             if (overlapLane / minLaneGap < overlapT / minTrackGap) {
               const dir = dLane >= 0 ? 1 : -1;
-              const push = overlapLane * 0.55;
+              const push = overlapLane * 0.6;
               a.laneOffset += dir * push;
               b.laneOffset -= dir * push;
+
+              // If one car hits the wall, push the other car the full remaining gap
+              if (a.laneOffset > trackMaxLane) {
+                b.laneOffset -= (a.laneOffset - trackMaxLane);
+                a.laneOffset = trackMaxLane;
+              } else if (a.laneOffset < trackMinLane) {
+                b.laneOffset += (trackMinLane - a.laneOffset);
+                a.laneOffset = trackMinLane;
+              }
+              if (b.laneOffset > trackMaxLane) {
+                a.laneOffset -= (b.laneOffset - trackMaxLane);
+                b.laneOffset = trackMaxLane;
+              } else if (b.laneOffset < trackMinLane) {
+                a.laneOffset += (trackMinLane - b.laneOffset);
+                b.laneOffset = trackMinLane;
+              }
+
+              // Keep AI from snapping right back into the overlap
+              if (!a.isPlayer) a.targetLaneOffset = a.laneOffset;
+              if (!b.isPlayer) b.targetLaneOffset = b.laneOffset;
             } else {
               const dir = dT >= 0 ? 1 : -1;
-              const push = overlapT * 0.55;
+              const push = overlapT * 0.6;
               a.t = (a.t + dir * push + 1) % 1;
               b.t = (b.t - dir * push + 1) % 1;
 
@@ -1340,6 +1360,22 @@
   }
 
   function update(dt = 1 / 60) {
+    function awardLiveFinalPoints(pts) {
+      const amount = Math.floor(Number(pts) || 0);
+      if (amount <= 0 || finalHeat.isDemoMode) return;
+      if (typeof window.addGameScore === 'function') {
+        window.syncHighScore = (val) => {
+          const next = Math.max(highScore, Math.floor(Number(val) || 0));
+          if (next !== highScore) {
+            highScore = next;
+            localStorage.setItem('muscle_heist_high', highScore);
+            if (highScoreEl) highScoreEl.textContent = formatScore(highScore);
+          }
+          return highScore;
+        };
+        window.addGameScore(amount);
+      }
+    }
     if (!finalHeat.active) return;
 
     const clampedDt = Math.min(dt, 0.05);
@@ -1380,82 +1416,113 @@
       for (const r of finalHeat.racers) {
         updateRacer(r, clampedDt);
       }
-      // Push / separate overlapping cars along the track (t) and across lanes (laneOffset)
-      const minTrackGap = 0.022; // ~car length along lap progress (0..1)
-      const minLaneGap = 13;    // ~car width across lanes (scaled for 1.2x cars)
-
-      for (let i = 0; i < finalHeat.racers.length; i++) {
-        const a = finalHeat.racers[i];
-        if (a.finished || a.inPit) continue;
-
-        for (let j = i + 1; j < finalHeat.racers.length; j++) {
-          const b = finalHeat.racers[j];
-          if (b.finished || b.inPit) continue;
-
-          // Shortest signed lap distance from b to a (-0.5..0.5)
-          let dtTrack = a.t - b.t;
-          if (dtTrack > 0.5) dtTrack -= 1;
-          if (dtTrack < -0.5) dtTrack += 1;
-
-          const dLane = a.laneOffset - b.laneOffset;
-          const absTrack = Math.abs(dtTrack);
-          const absLane = Math.abs(dLane);
-
-          if (absTrack < minTrackGap && absLane < minLaneGap) {
-            const overlapX = (minTrackGap - absTrack) / minTrackGap;
-            const overlapY = (minLaneGap - absLane) / minLaneGap;
-
-            if (overlapX < overlapY) {
-              // Bumper / nose-to-tail push along track
-              const sign = dtTrack >= 0 ? 1 : -1;
-              const pushT = (minTrackGap - absTrack) * 0.5 * sign;
-              a.t = (a.t + pushT + 1) % 1;
-              b.t = (b.t - pushT + 1) % 1;
-
-              // Rear car gets nudged slightly slower, front car slightly bumped forward
-              if (sign > 0) {
-                a.speed = Math.min(a.baseSpeed * 1.12, a.speed + 0.015 * dt);
-                b.speed = Math.max(0.05, b.speed - 0.025 * dt);
-              } else {
-                b.speed = Math.min(b.baseSpeed * 1.12, b.speed + 0.015 * dt);
-                a.speed = Math.max(0.05, a.speed - 0.025 * dt);
-              }
-            } else {
-              // Door-to-door / side-by-side push across lanes
-              const sign = dLane >= 0 ? 1 : -1;
-              const pushLane = (minLaneGap - absLane) * 0.5 * sign;
-              a.laneOffset += pushLane;
-              b.laneOffset -= pushLane;
-              a.targetLaneOffset += pushLane * 0.5;
-              b.targetLaneOffset -= pushLane * 0.5;
-            }
-          }
-        }
-      }
 
       resolveCarCollisions(clampedDt);
       const ranked = [...finalHeat.racers].sort((a, b) => b.progressScore - a.progressScore);
       const player = finalHeat.racers.find((r) => r.isPlayer);
-      const allDone = finalHeat.racers.every((r) => r.finished);
 
-      if ((player && player.finished) || allDone) {
+      if (player && !player.finished && !finalHeat.isDemoMode) {
+        if (player._lastScoredLap === undefined) {
+          player._lastScoredLap = player.lap || 1;
+        } else if (player.lap > player._lastScoredLap) {
+          awardLiveFinalPoints(500);
+          player._lastScoredLap = player.lap;
+        }
+
+        const playerRank = ranked.indexOf(player); // 0 = 1st, 1 = 2nd, etc.
+        if (player._lastRank === undefined) {
+          player._lastRank = playerRank;
+        } else if (playerRank >= 0 && playerRank < player._lastRank) {
+          const positionsGained = player._lastRank - playerRank;
+          awardLiveFinalPoints(positionsGained * 250);
+          player._lastRank = playerRank;
+        } else if (playerRank > player._lastRank) {
+          player._lastRank = playerRank;
+        }
+
+        player._scoreTickTimer = (player._scoreTickTimer || 0) + clampedDt;
+        if (player._scoreTickTimer >= 1.0) {
+          player._scoreTickTimer -= 1.0;
+          if (playerRank === 0) awardLiveFinalPoints(100);
+          else if (playerRank === 1) awardLiveFinalPoints(60);
+          else if (playerRank === 2) awardLiveFinalPoints(30);
+        }
+      }
+
+      const hasRacers = Array.isArray(finalHeat.racers) && finalHeat.racers.length > 0;
+      const allDone = hasRacers && finalHeat.racers.every((r) => r.finished);
+
+      if (hasRacers && ((player && player.finished) || allDone)) {
         finalHeat.podium = ranked.slice(0, 3);
+        const playerEntry = ranked.find((r) => r && r.isPlayer);
+        const playerRank = ranked.findIndex((r) => r && r.isPlayer);
+
+        const placementBonus =
+          playerRank === 0 ? 15000 :
+            playerRank === 1 ? 10000 :
+              playerRank === 2 ? 7500 :
+                playerRank >= 0 ? Math.max(1000, 6000 - playerRank * 800) : 0;
+
+        const fallbackScore =
+          (playerEntry && (playerEntry.score ?? playerEntry.points)) ??
+          (playerEntry
+            ? placementBonus +
+            Math.round((playerEntry.lap || 0) * 1200) +
+            Math.round((playerEntry.fuel || 0) * 25)
+            : 0);
+
+        const globalScore =
+          typeof window.getGameScore === 'function'
+            ? Number(window.getGameScore())
+            : NaN;
+
+        // If a finish/placement bonus exists separately and isn't already in window.getGameScore(),
+        // award it once here before reading the unified total.
+        const baseScore = Number.isFinite(globalScore) ? globalScore : fallbackScore;
+
+        finalHeat.finalRunScore = Math.max(0, Math.floor(Number(baseScore) || 0));
+        finalHeat.pendingScore = finalHeat.finalRunScore;
+        finalHeat.phaseTimer = playerRank >= 0 && playerRank < 3 ? 6.0 : 4.0;
         finalHeat.phase = 'PODIUM';
-        finalHeat.podiumTimer = 6.0;
         playVictoryFanfare();
       }
     } else if (finalHeat.phase === 'PODIUM') {
-      finalHeat.podiumTimer = Math.max(0, (finalHeat.podiumTimer || 0) - clampedDt);
-      if (finalHeat.podiumTimer <= 0) {
+      finalHeat.phaseTimer = Math.max(0, (finalHeat.phaseTimer || 0) - clampedDt);
+      if (finalHeat.phaseTimer <= 0) {
+        const qualifies =
+          !finalHeat.isDemoMode &&
+          typeof qualifiesForHighScore === 'function' &&
+          qualifiesForHighScore(finalHeat.finalRunScore || 0);
+
+        if (qualifies) {
+          finalHeat.entryInitials = ['A', 'A', 'A'];
+          finalHeat.entryIndex = 0;
+          finalHeat.phaseTimer = 25.0; // hard cap: auto-submit at 0
+          finalHeat.phase = 'NAME_ENTRY';
+        } else {
+          finalHeat.phaseTimer = 5.0;
+          finalHeat.phase = 'HIGH_SCORES';
+        }
+      }
+    } else if (finalHeat.phase === 'NAME_ENTRY') {
+      finalHeat.phaseTimer = Math.max(0, (finalHeat.phaseTimer || 0) - clampedDt);
+      if (finalHeat.phaseTimer <= 0) {
+        if (typeof finishHighScoreFlow === 'function') {
+          finishHighScoreFlow(); // save entryInitials + score
+        }
+        finalHeat.phaseTimer = 5.0;
+        finalHeat.phase = 'HIGH_SCORES';
+      }
+    } else if (finalHeat.phase === 'HIGH_SCORES') {
+      finalHeat.phaseTimer = Math.max(0, (finalHeat.phaseTimer || 0) - clampedDt);
+      if (finalHeat.phaseTimer <= 0) {
         cleanup();
         finalHeat.phase = 'IDLE';
         if (typeof window.finishFinalHeatToDemo === 'function') {
           window.finishFinalHeatToDemo();
         }
-        return;
       }
     }
-
 
     if (finalHeat.active) {
       updateNascarAudio();
@@ -1596,6 +1663,68 @@
     ctx.restore();
   }
 
+  function drawHighScoreOverlay(ctx, canvas) {
+    const w = canvas.width;
+    const h = canvas.height;
+    const board = Array.isArray(finalHeat.highScores) ? finalHeat.highScores : [];
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.86)';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#facc15';
+    ctx.font = 'bold 32px monospace';
+
+    if (finalHeat.phase === 'NAME_ENTRY') {
+      ctx.fillText('NEW HIGH SCORE!', w / 2, h * 0.22);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '20px monospace';
+      ctx.fillText(`SCORE: ${finalHeat.finalRunScore ?? finalHeat.pendingScore ?? 0}`, w / 2, h * 0.30);
+
+      const initials = Array.isArray(finalHeat.entryInitials)
+        ? finalHeat.entryInitials
+        : ['A', 'A', 'A'];
+      const activeIdx = finalHeat.entryIndex || 0;
+
+      for (let i = 0; i < 3; i++) {
+        const x = w / 2 + (i - 1) * 70;
+        const y = h * 0.48;
+        ctx.strokeStyle = i === activeIdx ? '#facc15' : '#64748b';
+        ctx.lineWidth = i === activeIdx ? 3 : 1.5;
+        ctx.strokeRect(x - 24, y - 34, 48, 52);
+
+        ctx.fillStyle = i === activeIdx ? '#facc15' : '#f8fafc';
+        ctx.font = 'bold 34px monospace';
+        ctx.fillText(initials[i] || 'A', x, y + 6);
+      }
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '15px monospace';
+      ctx.fillText('ARROWS / A-Z TO EDIT  •  ENTER TO SAVE', w / 2, h * 0.64);
+    } else if (finalHeat.phase === 'HIGH_SCORES') {
+      ctx.fillText('HIGH SCORES', w / 2, h * 0.22);
+
+      ctx.font = '22px monospace';
+      board.slice(0, 5).forEach((entry, idx) => {
+        const y = h * 0.34 + idx * 42;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.textAlign = 'left';
+        ctx.fillText(`${idx + 1}. ${entry.initials}`, w / 2 - 130, y);
+        ctx.textAlign = 'right';
+        ctx.fillText(`${entry.score}`, w / 2 + 130, y);
+      });
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '15px monospace';
+      ctx.fillText('', w / 2, h * 0.72);
+      //PRESS ENTER TO CONTINUE
+    }
+
+    ctx.restore();
+  }
   function draw(ctx, canvas) {
     if (!finalHeat.active) return;
 
@@ -1611,6 +1740,8 @@
 
     if (finalHeat.phase === 'PODIUM') {
       drawPodium(ctx, canvas);
+    } else if (finalHeat.phase === 'NAME_ENTRY' || finalHeat.phase === 'HIGH_SCORES') {
+      drawHighScoreOverlay(ctx, canvas);
     }
 
     ctx.restore();
@@ -1629,7 +1760,9 @@
     finalHeat.racers = [];
     finalHeat.boosters = [];
     finalHeat.podium = [];
+    finalHeat.podiumTimer = 0;
     finalHeat.celebrationPlayed = false;
+    resetHighScoreFlowState();
   }
 
   window.finalHeat = {
@@ -1641,5 +1774,186 @@
       return finalHeat;
     }
   };
+
+  const HIGH_SCORE_STORAGE_KEY = 'v8Getaway_highScores_v1';
+  const MAX_HIGH_SCORES = 5;
+  const DEFAULT_HIGH_SCORES = [
+    { initials: 'V8R', score: 15000 },
+    { initials: 'ACE', score: 10000 },
+    { initials: 'NIT', score: 7500 },
+    { initials: 'DRF', score: 5000 },
+    { initials: 'COP', score: 2500 },
+  ];
+
+  function normalizeHighScores(list) {
+    if (!Array.isArray(list)) return DEFAULT_HIGH_SCORES.slice();
+    return list
+      .filter((entry) => entry && typeof entry.score === 'number' && Number.isFinite(entry.score))
+      .map((entry) => ({
+        initials: String(entry.initials || 'AAA')
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '')
+          .slice(0, 3)
+          .padEnd(3, 'A'),
+        score: Math.max(0, Math.floor(entry.score)),
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_HIGH_SCORES);
+  }
+
+  function loadHighScores() {
+    let board;
+    try {
+      const raw = localStorage.getItem(HIGH_SCORE_STORAGE_KEY);
+      board = raw ? normalizeHighScores(JSON.parse(raw)) : DEFAULT_HIGH_SCORES.slice();
+    } catch {
+      board = DEFAULT_HIGH_SCORES.slice();
+    }
+    if (board.length > 0 && typeof window.syncHighScore === 'function') {
+      window.syncHighScore(board[0].score);
+    }
+    return board;
+  }
+
+  function saveHighScores(scores) {
+    const normalized = normalizeHighScores(scores);
+    try {
+      localStorage.setItem(HIGH_SCORE_STORAGE_KEY, JSON.stringify(normalized));
+    } catch { }
+    if (normalized.length > 0 && typeof window.syncHighScore === 'function') {
+      window.syncHighScore(normalized[0].score);
+    }
+    return normalized;
+  }
+
+  function qualifiesForHighScore(score) {
+    if (typeof score !== 'number' || !Number.isFinite(score) || score <= 0) return false;
+    const board = loadHighScores();
+    if (board.length < MAX_HIGH_SCORES) return true;
+    return score > board[board.length - 1].score;
+  }
+
+  const HIGH_SCORE_INITIAL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+
+  function initHighScoreFlow(score) {
+    const numericScore = Math.max(0, Math.floor(Number(score) || 0));
+    const board = loadHighScores();
+    finalHeat.finalRunScore = numericScore;
+    finalHeat.highScores = board;
+    finalHeat.entryInitials = ['A', 'A', 'A'];
+    finalHeat.entryIndex = 0;
+    finalHeat.highScoreTimer = 15;
+    finalHeat.phase = qualifiesForHighScore(numericScore) ? 'NAME_ENTRY' : 'HIGH_SCORES';
+  }
+
+  // DevTools smoke helper (doesn't alter active race state unless called)
+  window.testHighScore = function (fakeScore = 20000) {
+    if (typeof finalHeat !== 'object' || !finalHeat) return null;
+
+    finalHeat.active = true;
+    initHighScoreFlow(fakeScore);
+
+    return {
+      score: finalHeat.finalRunScore,
+      phase: finalHeat.phase,
+      board: finalHeat.highScores,
+    };
+  };
+
+  function cycleInitialLetter(delta) {
+    const idx = finalHeat.entryIndex || 0;
+    const current = finalHeat.entryInitials?.[idx] || 'A';
+    const pos = HIGH_SCORE_INITIAL_CHARS.indexOf(current);
+    const nextPos = (pos + delta + HIGH_SCORE_INITIAL_CHARS.length) % HIGH_SCORE_INITIAL_CHARS.length;
+    finalHeat.entryInitials[idx] = HIGH_SCORE_INITIAL_CHARS[nextPos];
+    finalHeat.highScoreTimer = 15;
+  }
+
+  function commitHighScoreEntry() {
+    const initials = (finalHeat.entryInitials || ['A', 'A', 'A']).join('');
+    const nextBoard = loadHighScores().concat({
+      initials,
+      score: finalHeat.finalRunScore || 0,
+    });
+    finalHeat.highScores = saveHighScores(nextBoard);
+    finalHeat.phase = 'HIGH_SCORES';
+    finalHeat.highScoreTimer = 8;
+  }
+  function resetHighScoreFlowState() {
+    finalHeat.finalRunScore = 0;
+    finalHeat.entryInitials = ['A', 'A', 'A'];
+    finalHeat.entryIndex = 0;
+    finalHeat.highScoreTimer = 0;
+    finalHeat.highScoreHandled = false;
+  }
+
+  function finishHighScoreFlow() {
+    finalHeat.highScoreTimer = 0;
+    finalHeat.phaseTimer = 5.0;
+    finalHeat.phase = 'HIGH_SCORES';
+  }
+
+  function handleHighScoreKeyDown(e) {
+    if (!finalHeat.active) return false;
+
+    if (finalHeat.phase === 'NAME_ENTRY') {
+      if (!Array.isArray(finalHeat.entryInitials) || finalHeat.entryInitials.length < 3) {
+        finalHeat.entryInitials = ['A', 'A', 'A'];
+      }
+      const key = e.key;
+      if (/^[a-z0-9]$/i.test(key)) {
+        e.preventDefault();
+        const idx = Math.max(0, Math.min(2, finalHeat.entryIndex || 0));
+        finalHeat.entryInitials[idx] = key.toUpperCase();
+        finalHeat.entryIndex = Math.min(2, idx + 1);
+        finalHeat.highScoreTimer = 15;
+        return true;
+      }
+
+      if (key === 'ArrowDown' || key === 's' || key === 'S') {
+        e.preventDefault();
+        cycleInitialLetter(-1);
+        return true;
+      }
+      if (key === 'ArrowLeft' || key === 'a' || key === 'A' || key === 'Backspace') {
+        e.preventDefault();
+        finalHeat.entryIndex = Math.max(0, (finalHeat.entryIndex || 0) - 1);
+        finalHeat.highScoreTimer = 15;
+        return true;
+      }
+      if (key === 'ArrowRight' || key === 'd' || key === 'D') {
+        e.preventDefault();
+        finalHeat.entryIndex = Math.min(2, (finalHeat.entryIndex || 0) + 1);
+        finalHeat.highScoreTimer = 15;
+        return true;
+      }
+      if (key === 'Enter') {
+        e.preventDefault();
+        commitHighScoreEntry();
+        return true;
+      }
+      if (key === 'Escape') {
+        e.preventDefault();
+        finalHeat.phase = 'HIGH_SCORES';
+        finalHeat.highScoreTimer = 8;
+        return true;
+      }
+      return false;
+    }
+
+    if (finalHeat.phase === 'HIGH_SCORES') {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+        e.preventDefault();
+        finishHighScoreFlow();
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    handleHighScoreKeyDown(e);
+  });
 })();
 
