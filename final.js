@@ -992,11 +992,11 @@
         r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
         if (r.laneChangeTimer <= 0) {
           r.targetLaneOffset = chooseBestRacingLane(r);
-          r.laneChangeTimer = 0.28 + Math.random() * 0.22;
+          r.laneChangeTimer = 1.6 + Math.random() * 1.4;
         }
 
         // Smoothly move into the chosen lane
-        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 5.5);
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 2.2);
 
         // Ease off slightly if boxed in directly behind another car
         for (let i = 0; i < finalHeat.racers.length; i++) {
@@ -1064,7 +1064,7 @@
         r.laneChangeTimer = 0.28 + Math.random() * 0.22;
       }
 
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 5.5);
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 2.2);
 
       for (let i = 0; i < finalHeat.racers.length; i++) {
         const other = finalHeat.racers[i];
@@ -1321,6 +1321,9 @@
               const push = overlapLane * 0.55;
               a.laneOffset += dir * push;
               b.laneOffset -= dir * push;
+              a.targetLaneOffset = Math.max(trackMinLane, Math.min(trackMaxLane, a.targetLaneOffset + dir * push * 0.5));
+              b.targetLaneOffset = Math.max(trackMinLane, Math.min(trackMaxLane, b.targetLaneOffset - dir * push * 0.5));
+
             } else {
               const dir = dT >= 0 ? 1 : -1;
               const push = overlapT * 0.55;
