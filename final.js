@@ -1440,8 +1440,20 @@
 
       if ((player && player.finished) || allDone) {
         finalHeat.podium = ranked.slice(0, 3);
-        finalHeat.phase = 'PODIUM';
+        const playerEntry = ranked.find((r) => r && r.isPlayer);
+        const runScore =
+          (playerEntry && (playerEntry.score ?? playerEntry.points)) ??
+          finalHeat.finalRunScore ??
+          0;
+        if (!finalHeat.highScoreHandled) {
+          finalHeat.highScoreHandled = true;
+          initHighScoreFlow(runScore);
+        }
+
         finalHeat.podiumTimer = 6.0;
+        if (finalHeat.phase !== 'NAME_ENTRY' && finalHeat.phase !== 'HIGH_SCORES') {
+          finalHeat.phase = 'PODIUM';
+        }
         playVictoryFanfare();
       }
     } else if (finalHeat.phase === 'PODIUM') {
@@ -1629,7 +1641,9 @@
     finalHeat.racers = [];
     finalHeat.boosters = [];
     finalHeat.podium = [];
+    finalHeat.podiumTimer = 0;
     finalHeat.celebrationPlayed = false;
+    resetHighScoreFlowState();
   }
 
   window.finalHeat = {
@@ -1641,6 +1655,7 @@
       return finalHeat;
     }
   };
+
   const HIGH_SCORE_STORAGE_KEY = 'v8Getaway_highScores_v1';
   const MAX_HIGH_SCORES = 5;
   const DEFAULT_HIGH_SCORES = [
@@ -1694,15 +1709,20 @@
     return score > board[board.length - 1].score;
   }
 
-  // DevTools smoke helper for Step 1 (doesn't alter active race state unless called)
   const HIGH_SCORE_INITIAL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
   function initHighScoreFlow(score) {
-    // ...
+    const numericScore = Math.max(0, Math.floor(Number(score) || 0));
+    const board = loadHighScores();
+    finalHeat.finalRunScore = numericScore;
+    finalHeat.highScores = board;
+    finalHeat.entryInitials = ['A', 'A', 'A'];
+    finalHeat.entryIndex = 0;
+    finalHeat.highScoreTimer = 15;
+    finalHeat.phase = qualifiesForHighScore(numericScore) ? 'NAME_ENTRY' : 'HIGH_SCORES';
   }
 
-  // ...cycleInitialLetter, commitHighScoreEntry, finishHighScoreFlow, handleHighScoreKeyDown...
-
+  // DevTools smoke helper (doesn't alter active race state unless called)
   window.testHighScore = function (fakeScore = 20000) {
     if (typeof finalHeat !== 'object' || !finalHeat) return null;
 
@@ -1715,17 +1735,6 @@
       board: finalHeat.highScores,
     };
   };
-
-  function initHighScoreFlow(score) {
-    const numericScore = Math.max(0, Math.floor(Number(score) || 0));
-    const board = loadHighScores();
-    finalHeat.finalRunScore = numericScore;
-    finalHeat.highScores = board;
-    finalHeat.entryInitials = ['A', 'A', 'A'];
-    finalHeat.entryIndex = 0;
-    finalHeat.highScoreTimer = 15;
-    finalHeat.phase = qualifiesForHighScore(numericScore) ? 'NAME_ENTRY' : 'HIGH_SCORES';
-  }
 
   function cycleInitialLetter(delta) {
     const idx = finalHeat.entryIndex || 0;
@@ -1746,12 +1755,19 @@
     finalHeat.phase = 'HIGH_SCORES';
     finalHeat.highScoreTimer = 8;
   }
+  function resetHighScoreFlowState() {
+    finalHeat.finalRunScore = 0;
+    finalHeat.entryInitials = ['A', 'A', 'A'];
+    finalHeat.entryIndex = 0;
+    finalHeat.highScoreTimer = 0;
+    finalHeat.highScoreHandled = false;
+  }
 
   function finishHighScoreFlow() {
-    finalHeat.phase = 'PODIUM'; // or 'DONE' / demo handoff matching your finalHeat reset
     finalHeat.highScoreTimer = 0;
-    if (typeof window.finishFinalHeatToDemo === 'function') {
-      window.finishFinalHeatToDemo();
+    finalHeat.phase = 'PODIUM';
+    if (!finalHeat.podiumTimer || finalHeat.podiumTimer <= 0) {
+      finalHeat.podiumTimer = 6.0;
     }
   }
 
