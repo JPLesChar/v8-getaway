@@ -1929,7 +1929,18 @@
       }
       if (key === 'Enter') {
         e.preventDefault();
+
+        // 1. Grab the 3 letters the player entered
+        const initials = finalHeat.entryInitials.join('');
+        // 2. Grab the score
+        const score = finalHeat.score || 0;
+
+        // 3. Commit locally as usual
         commitHighScoreEntry();
+
+        // 4. Send to Firebase (we will write this function in the next step!)
+        submitHighScoreToFirebase(initials, score);
+
         return true;
       }
       if (key === 'Escape') {
@@ -1952,8 +1963,37 @@
     return false;
   }
 
+  function submitHighScoreToFirebase(initials, score) {
+    // 1. Add any 3-letter words you want to block here:
+    const blockedInitials = ["FUX", "ASS", "DIK", "CNT", "FUK", "KOK"];
+
+    // 2. Standardize and check the initials
+    let cleanInitials = initials.trim().toUpperCase();
+
+    // 3. If it's on the blocklist, change it to a cool, safe default!
+    if (blockedInitials.includes(cleanInitials)) {
+      cleanInitials = "V8G";
+    }
+
+    // 4. Save to Firebase
+    if (typeof firebase !== 'undefined') {
+      firebase.database().ref('leaderboard').push({
+        initials: cleanInitials,
+        score: score,
+        timestamp: Date.now()
+      }).then(() => {
+        console.log(`Score successfully saved to Firebase as ${cleanInitials}!`);
+      }).catch((error) => {
+        console.error("Firebase error saving score:", error);
+      });
+    } else {
+      console.warn("Firebase global object is not loaded yet.");
+    }
+  }
+
   window.addEventListener('keydown', (e) => {
     handleHighScoreKeyDown(e);
   });
 })();
+
 
