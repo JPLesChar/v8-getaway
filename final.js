@@ -391,7 +391,7 @@
       isVIP: false,
       isPolice: false,
       color: '#38bdf8',
-      baseSpeed: 0.1030
+      baseSpeed: 0.1040
     });
 
     roster.push({
@@ -401,7 +401,7 @@
       isVIP: true,
       isPolice: false,
       color: '#facc15',
-      baseSpeed: 0.1060
+      baseSpeed: 0.1080
     });
 
     // Exact 3 Rival Gangster Skull Cruisers from Heats 1-3
@@ -443,7 +443,7 @@
         isVIP: false,
         isPolice: true,
         color: '#38bdf8',
-        baseSpeed: 0.2060 + idx * 0.001
+        baseSpeed: 0.1045 + idx * 0.001
       });
     });
 
