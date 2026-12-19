@@ -653,6 +653,9 @@ function addScore(pts, popupX = null, popupY = null, color = '#ffbe0b') {
   updateHUD();
 }
 
+window.getGameScore = () => score;
+window.addGameScore = (pts) => addScore(pts);
+
 function addPopup(text, x, y, color = '#ffffff') {
   floatingPopups.push({ text, x, y, color, timer: 55 });
 }

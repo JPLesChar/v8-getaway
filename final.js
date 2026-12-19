@@ -1410,6 +1410,7 @@
             : 0);
 
         finalHeat.finalRunScore = Math.max(0, Math.floor(Number(baseScore) || 0));
+        finalHeat.pendingScore = finalHeat.finalRunScore;
         finalHeat.phaseTimer = playerRank >= 0 && playerRank < 3 ? 6.0 : 4.0;
         finalHeat.phase = 'PODIUM';
         playVictoryFanfare();
@@ -1609,7 +1610,7 @@
 
       ctx.fillStyle = '#e2e8f0';
       ctx.font = '20px monospace';
-      ctx.fillText(`SCORE: ${finalHeat.pendingScore ?? 0}`, w / 2, h * 0.30);
+      ctx.fillText(`SCORE: ${finalHeat.finalRunScore ?? finalHeat.pendingScore ?? 0}`, w / 2, h * 0.30);
 
       const initials = Array.isArray(finalHeat.entryInitials)
         ? finalHeat.entryInitials
