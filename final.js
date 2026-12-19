@@ -1443,6 +1443,7 @@
         finalHeat.podium = ranked.slice(0, 3);
         const playerEntry = ranked.find((r) => r && r.isPlayer);
         const playerRank = ranked.findIndex((r) => r && r.isPlayer);
+
         const placementBonus =
           playerRank === 0 ? 15000 :
             playerRank === 1 ? 10000 :
@@ -1457,27 +1458,41 @@
             Math.round((playerEntry.fuel || 0) * 25)
             : 0);
 
-        const runScore = Math.max(0, Math.floor(Number(baseScore) || 0));
-        finalHeat.finalRunScore = runScore;
-        finalHeat.highScoreHandled = false;
-        finalHeat.podiumTimer = 6.0;
-        finalHeat.standingsTimer = 4.5;
+        finalHeat.finalRunScore = Math.max(0, Math.floor(Number(baseScore) || 0));
+        finalHeat.phaseTimer = playerRank >= 0 && playerRank < 3 ? 6.0 : 4.0;
         finalHeat.phase = 'PODIUM';
         playVictoryFanfare();
       }
     } else if (finalHeat.phase === 'PODIUM') {
-      finalHeat.podiumTimer = Math.max(0, (finalHeat.podiumTimer || 0) - clampedDt);
-      if (finalHeat.podiumTimer <= 0) {
-        finalHeat.standingsTimer = 4.5;
+      finalHeat.phaseTimer = Math.max(0, (finalHeat.phaseTimer || 0) - clampedDt);
+      if (finalHeat.phaseTimer <= 0) {
+        const qualifies =
+          !finalHeat.isDemoMode &&
+          typeof qualifiesForHighScore === 'function' &&
+          qualifiesForHighScore(finalHeat.finalRunScore || 0);
+
+        if (qualifies) {
+          finalHeat.entryInitials = ['A', 'A', 'A'];
+          finalHeat.entryIndex = 0;
+          finalHeat.phaseTimer = 25.0; // hard cap: auto-submit at 0
+          finalHeat.phase = 'NAME_ENTRY';
+        } else {
+          finalHeat.phaseTimer = 5.0;
+          finalHeat.phase = 'HIGH_SCORES';
+        }
+      }
+    } else if (finalHeat.phase === 'NAME_ENTRY') {
+      finalHeat.phaseTimer = Math.max(0, (finalHeat.phaseTimer || 0) - clampedDt);
+      if (finalHeat.phaseTimer <= 0) {
+        if (typeof finishHighScoreFlow === 'function') {
+          finishHighScoreFlow(); // save entryInitials + score
+        }
+        finalHeat.phaseTimer = 5.0;
         finalHeat.phase = 'HIGH_SCORES';
       }
-    } else if (finalHeat.phase === 'HIGH_SCORES' && finalHeat.highScoreHandled) {
-      if (typeof finalHeat.postChartTimer !== 'number') {
-        finalHeat.postChartTimer = 10.0;
-      }
-      finalHeat.postChartTimer = Math.max(0, finalHeat.postChartTimer - clampedDt);
-      if (finalHeat.postChartTimer <= 0) {
-        finalHeat.postChartTimer = null;
+    } else if (finalHeat.phase === 'HIGH_SCORES') {
+      finalHeat.phaseTimer = Math.max(0, (finalHeat.phaseTimer || 0) - clampedDt);
+      if (finalHeat.phaseTimer <= 0) {
         cleanup();
         finalHeat.phase = 'IDLE';
         if (typeof window.finishFinalHeatToDemo === 'function') {
@@ -1845,10 +1860,8 @@
 
   function finishHighScoreFlow() {
     finalHeat.highScoreTimer = 0;
-    finalHeat.phase = 'PODIUM';
-    if (!finalHeat.podiumTimer || finalHeat.podiumTimer <= 0) {
-      finalHeat.podiumTimer = 6.0;
-    }
+    finalHeat.phaseTimer = 5.0;
+    finalHeat.phase = 'HIGH_SCORES';
   }
 
   function handleHighScoreKeyDown(e) {
@@ -1867,11 +1880,7 @@
         finalHeat.highScoreTimer = 15;
         return true;
       }
-      if (key === 'ArrowUp' || key === 'w' || key === 'W') {
-        e.preventDefault();
-        cycleInitialLetter(1);
-        return true;
-      }
+
       if (key === 'ArrowDown' || key === 's' || key === 'S') {
         e.preventDefault();
         cycleInitialLetter(-1);
