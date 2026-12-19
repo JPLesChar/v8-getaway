@@ -665,7 +665,7 @@ function buildMap() {
   for (let r = 0; r < ROWS; r++) {
     const row = template[r].split('');
     for (let c = 0; c < COLS; c++) {
-      if (row[c] === '.' || row[c] === 'o' || row[c] === 'b') {
+      if (row[c] === '.' || row[c] === 'o') {
         totalLoot++;
       }
     }
@@ -1113,7 +1113,6 @@ function updatePlayer() {
       playTone(190, 0.35, 'sawtooth', 760, 0.12);
     } else if (cell === 'b') {
       map[curR][curC] = ' ';
-      lootCollected++;
       addScore(150, player.x, player.y - 12, '#38bdf8');
       dispatchPoliceBackup(2);
     }
