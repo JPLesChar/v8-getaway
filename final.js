@@ -1878,6 +1878,7 @@
     finalHeat.highScores = saveHighScores(nextBoard);
     finalHeat.phase = 'HIGH_SCORES';
     finalHeat.highScoreTimer = 8;
+    finalHeat.phaseTimer = 8; // <-- Add this line!
   }
   function resetHighScoreFlowState() {
     finalHeat.finalRunScore = 0;
