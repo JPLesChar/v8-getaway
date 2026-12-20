@@ -1505,14 +1505,13 @@
         }
       }
     } else if (finalHeat.phase === 'NAME_ENTRY') {
-      finalHeat.phaseTimer = Math.max(0, (finalHeat.phaseTimer || 0) - clampedDt);
-      if (finalHeat.phaseTimer <= 0) {
-        if (typeof finishHighScoreFlow === 'function') {
-          finishHighScoreFlow(); // save entryInitials + score
-        }
-        finalHeat.phaseTimer = 5.0;
+      finalHeat.highScoreTimer = Math.max(0, (finalHeat.highScoreTimer || 0) - clampedDt);
+      if (finalHeat.highScoreTimer <= 0) {
+        finalHeat.highScores = loadHighScores(); // make sure the board is loaded
         finalHeat.phase = 'HIGH_SCORES';
+        finalHeat.phaseTimer = 8;                // <-- Add this line!
       }
+
     } else if (finalHeat.phase === 'HIGH_SCORES') {
       finalHeat.phaseTimer = Math.max(0, (finalHeat.phaseTimer || 0) - clampedDt);
       if (finalHeat.phaseTimer <= 0) {
