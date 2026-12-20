@@ -1965,7 +1965,7 @@
 
   function submitHighScoreToFirebase(initials, score) {
     // 1. Add any 3-letter words you want to block here:
-    const blockedInitials = ["FUX", "ASS", "DIK", "CNT", "FUK", "KOK"];
+    const blockedInitials = ["KKK", "ASS", "FUK"];
 
     // 2. Standardize and check the initials
     let cleanInitials = initials.trim().toUpperCase();
