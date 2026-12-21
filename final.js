@@ -848,7 +848,7 @@
       keys['ArrowLeft'] ||
       keys['KeyA'] ||
       mob.left ||
-      window.__steerLeft ||
+      window.__steerRight ||
       steerVal < -0.15
     );
 
@@ -856,7 +856,7 @@
       keys['ArrowRight'] ||
       keys['KeyD'] ||
       mob.right ||
-      window.__steerRight ||
+      window.__steerLeft ||
       steerVal > 0.15
     );
 
