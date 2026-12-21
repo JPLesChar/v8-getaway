@@ -6,6 +6,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>V8 Getaway</title>
   <link rel="stylesheet" href="style.css" />
+
+  <!-- Load Firebase core and database libraries globally -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+
+  <script>
+    // Your Firebase configuration
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY", // Replace with your actual API Key from the Firebase Console
+      databaseURL: "https://v8-getaway-default-rtdb.firebaseio.com",
+      projectId: "v8-getaway"
+    };
+
+    // Initialize Firebase globally
+    firebase.initializeApp(firebaseConfig);
+  </script>
 </head>
 
 <body>

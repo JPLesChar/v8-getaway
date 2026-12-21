@@ -848,7 +848,7 @@
       keys['ArrowLeft'] ||
       keys['KeyA'] ||
       mob.left ||
-      window.__steerLeft ||
+      window.__steerRight ||
       steerVal < -0.15
     );
 
@@ -856,7 +856,7 @@
       keys['ArrowRight'] ||
       keys['KeyD'] ||
       mob.right ||
-      window.__steerRight ||
+      window.__steerLeft ||
       steerVal > 0.15
     );
 
@@ -1497,6 +1497,7 @@
         if (qualifies) {
           finalHeat.entryInitials = ['A', 'A', 'A'];
           finalHeat.entryIndex = 0;
+          finalHeat.highScoreTimer = 15;
           finalHeat.phaseTimer = 25.0; // hard cap: auto-submit at 0
           finalHeat.phase = 'NAME_ENTRY';
         } else {
@@ -1505,14 +1506,13 @@
         }
       }
     } else if (finalHeat.phase === 'NAME_ENTRY') {
-      finalHeat.phaseTimer = Math.max(0, (finalHeat.phaseTimer || 0) - clampedDt);
-      if (finalHeat.phaseTimer <= 0) {
-        if (typeof finishHighScoreFlow === 'function') {
-          finishHighScoreFlow(); // save entryInitials + score
-        }
-        finalHeat.phaseTimer = 5.0;
+      finalHeat.highScoreTimer = Math.max(0, (finalHeat.highScoreTimer || 0) - clampedDt);
+      if (finalHeat.highScoreTimer <= 0) {
+        finalHeat.highScores = loadHighScores(); // make sure the board is loaded
         finalHeat.phase = 'HIGH_SCORES';
+        finalHeat.phaseTimer = 8;                // <-- Add this line!
       }
+
     } else if (finalHeat.phase === 'HIGH_SCORES') {
       finalHeat.phaseTimer = Math.max(0, (finalHeat.phaseTimer || 0) - clampedDt);
       if (finalHeat.phaseTimer <= 0) {
@@ -1878,6 +1878,7 @@
     finalHeat.highScores = saveHighScores(nextBoard);
     finalHeat.phase = 'HIGH_SCORES';
     finalHeat.highScoreTimer = 8;
+    finalHeat.phaseTimer = 8; // <-- Add this line!
   }
   function resetHighScoreFlowState() {
     finalHeat.finalRunScore = 0;
@@ -1929,7 +1930,18 @@
       }
       if (key === 'Enter') {
         e.preventDefault();
+
+        // 1. Grab the 3 letters the player entered
+        const initials = finalHeat.entryInitials.join('');
+        // 2. Grab the score
+        const score = finalHeat.score || 0;
+
+        // 3. Commit locally as usual
         commitHighScoreEntry();
+
+        // 4. Send to Firebase (we will write this function in the next step!)
+        submitHighScoreToFirebase(initials, score);
+
         return true;
       }
       if (key === 'Escape') {
@@ -1952,8 +1964,78 @@
     return false;
   }
 
+  const nameInputEl = document.getElementById('name-entry-input');
+
+  function openMobileNameKeyboard() {
+    if (!nameInputEl || !finalHeat.active || finalHeat.phase !== 'NAME_ENTRY') return;
+    nameInputEl.value = '';
+    nameInputEl.focus({ preventScroll: true });
+  }
+
+  // Open the phone keyboard when tapping the canvas during NAME_ENTRY
+  window.addEventListener('pointerup', () => {
+    if (finalHeat.active && finalHeat.phase === 'NAME_ENTRY') {
+      openMobileNameKeyboard();
+    }
+  });
+
+  if (nameInputEl) {
+    nameInputEl.addEventListener('input', () => {
+      if (!finalHeat.active || finalHeat.phase !== 'NAME_ENTRY') return;
+
+      const cleaned = nameInputEl.value
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '')
+        .slice(0, 3);
+      nameInputEl.value = cleaned;
+
+      const padded = cleaned.padEnd(3, 'A');
+      finalHeat.entryInitials = [padded[0], padded[1], padded[2]];
+      finalHeat.entryIndex = Math.min(2, cleaned.length);
+      finalHeat.highScoreTimer = 15;
+    });
+
+    nameInputEl.addEventListener('keydown', (e) => {
+      if (!finalHeat.active || finalHeat.phase !== 'NAME_ENTRY') return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        nameInputEl.blur();
+        commitHighScoreEntry();
+      }
+    });
+  }
+
+  function submitHighScoreToFirebase(initials, score) {
+    // 1. Add any 3-letter words you want to block here:
+    const blockedInitials = ["KKK", "ASS", "FUK"];
+
+    // 2. Standardize and check the initials
+    let cleanInitials = initials.trim().toUpperCase();
+
+    // 3. If it's on the blocklist, change it to a cool, safe default!
+    if (blockedInitials.includes(cleanInitials)) {
+      cleanInitials = "V8G";
+    }
+
+    // 4. Save to Firebase
+    if (typeof firebase !== 'undefined') {
+      firebase.database().ref('leaderboard').push({
+        initials: cleanInitials,
+        score: score,
+        timestamp: Date.now()
+      }).then(() => {
+        console.log(`Score successfully saved to Firebase as ${cleanInitials}!`);
+      }).catch((error) => {
+        console.error("Firebase error saving score:", error);
+      });
+    } else {
+      console.warn("Firebase global object is not loaded yet.");
+    }
+  }
+
   window.addEventListener('keydown', (e) => {
     handleHighScoreKeyDown(e);
   });
 })();
+
 
