@@ -1497,6 +1497,7 @@
         if (qualifies) {
           finalHeat.entryInitials = ['A', 'A', 'A'];
           finalHeat.entryIndex = 0;
+          finalHeat.highScoreTimer = 15;
           finalHeat.phaseTimer = 25.0; // hard cap: auto-submit at 0
           finalHeat.phase = 'NAME_ENTRY';
         } else {
