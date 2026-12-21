@@ -882,7 +882,7 @@
       window.__pitRequest
     );
 
-    return { left, right, throttle, brake, pitRequest };
+    return { left: right, right: left, throttle, brake, pitRequest };
   }
 
 
