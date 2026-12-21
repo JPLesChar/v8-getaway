@@ -1443,9 +1443,9 @@
         player._scoreTickTimer = (player._scoreTickTimer || 0) + clampedDt;
         if (player._scoreTickTimer >= 1.0) {
           player._scoreTickTimer -= 1.0;
-          if (playerRank === 0) awardLiveFinalPoints(100);
-          else if (playerRank === 1) awardLiveFinalPoints(60);
-          else if (playerRank === 2) awardLiveFinalPoints(30);
+          if (playerRank === 0) awardLiveFinalPoints(222);
+          else if (playerRank === 1) awardLiveFinalPoints(111);
+          else if (playerRank === 2) awardLiveFinalPoints(44);
         }
       }
 
