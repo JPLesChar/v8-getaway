@@ -758,13 +758,7 @@ function startNewGame() {
     playTone(220, 0.18, 'sawtooth', 440);
   }
 }
-bonusItem.spawnCount = 0;
-buildMap();
-resetPositions();
-updateHUD();
-gameState = 'READY';
-stateTimer = 80;
-playTone(220, 0.18, 'sawtooth', 440);
+
 function startNextHeat() {
   window.finishFinalHeatToDemo = function () {
     if (window.finalHeat && typeof window.finalHeat.cleanup === 'function') {
@@ -855,14 +849,6 @@ function stopDemoAI() {
 function steerPlayer(dir) {
   initAudio();
   if (isDemoActive()) return;
-  if (gameState === 'START' || gameState === 'GAMEOVER') {
-    startNewGame();
-    return;
-  }
-  player.nextDir = dir;
-}
-function steerPlayer(dir) {
-  initAudio();
   if (gameState === 'START' || gameState === 'GAMEOVER') {
     startNewGame();
     return;
@@ -960,37 +946,20 @@ function canStartFromInput() {
   return gameState === 'START' || gameState === 'GAMEOVER' || inDemo;
 }
 
-window.addEventListener('keydown', (e) => {
-  if (e.code === 'Space') {
-    if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
-      document.activeElement.blur();
-    }
-    if (canStartFromInput()) {
-      e.preventDefault();
-      startNewGame();
-    }
-  }
-});
+let lastStartTap = 0;
 
 window.addEventListener('pointerdown', (e) => {
   if (e.target && e.target.closest && e.target.closest('button')) {
     return;
   }
-  if (canStartFromInput()) {
-    initAudio();
-    startNewGame();
-  }
-});
+  if (!canStartFromInput()) return;
 
+  const now = performance.now();
+  if (now - lastStartTap < 250) return;
+  lastStartTap = now;
 
-window.addEventListener('pointerdown', (e) => {
-  if (e.target && e.target.closest && e.target.closest('button')) {
-    return;
-  }
-  if (canStartFromInput()) {
-    initAudio();
-    startNewGame();
-  }
+  initAudio();
+  startNewGame();
 });
 
 
