@@ -1963,6 +1963,47 @@
     return false;
   }
 
+  const nameInputEl = document.getElementById('name-entry-input');
+
+  function openMobileNameKeyboard() {
+    if (!nameInputEl || !finalHeat.active || finalHeat.phase !== 'NAME_ENTRY') return;
+    nameInputEl.value = '';
+    nameInputEl.focus({ preventScroll: true });
+  }
+
+  // Open the phone keyboard when tapping the canvas during NAME_ENTRY
+  window.addEventListener('pointerup', () => {
+    if (finalHeat.active && finalHeat.phase === 'NAME_ENTRY') {
+      openMobileNameKeyboard();
+    }
+  });
+
+  if (nameInputEl) {
+    nameInputEl.addEventListener('input', () => {
+      if (!finalHeat.active || finalHeat.phase !== 'NAME_ENTRY') return;
+
+      const cleaned = nameInputEl.value
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '')
+        .slice(0, 3);
+      nameInputEl.value = cleaned;
+
+      const padded = cleaned.padEnd(3, 'A');
+      finalHeat.entryInitials = [padded[0], padded[1], padded[2]];
+      finalHeat.entryIndex = Math.min(2, cleaned.length);
+      finalHeat.highScoreTimer = 15;
+    });
+
+    nameInputEl.addEventListener('keydown', (e) => {
+      if (!finalHeat.active || finalHeat.phase !== 'NAME_ENTRY') return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        nameInputEl.blur();
+        commitHighScoreEntry();
+      }
+    });
+  }
+
   function submitHighScoreToFirebase(initials, score) {
     // 1. Add any 3-letter words you want to block here:
     const blockedInitials = ["KKK", "ASS", "FUK"];
