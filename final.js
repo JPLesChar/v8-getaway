@@ -889,32 +889,7 @@
   // Expose lightweight key listener so player nudges work even if main game uses its own key map
   if (typeof window !== 'undefined') {
     window.__pressedKeys = window.__pressedKeys || {};
-    function loadGlobalHighScoresFromFirebase() {
-    if (typeof firebase === 'undefined' || !firebase.database) return;
-
-    firebase.database().ref('leaderboard')
-      .orderByChild('score')
-      .limitToLast(5)
-      .once('value')
-      .then((snapshot) => {
-        const entries = [];
-        snapshot.forEach((child) => {
-          const val = child.val();
-          if (val && typeof val.score === 'number') {
-            entries.push({ initials: val.initials || 'AAA', score: val.score });
-          }
-        });
-
-        if (entries.length > 0) {
-          entries.sort((a, b) => b.score - a.score);
-          finalHeat.highScores = saveHighScores(entries);
-        }
-      })
-      .catch((err) => console.warn('Could not load global high scores:', err));
-  }
-
-  loadGlobalHighScoresFromFirebase();
-  window.addEventListener('keydown', (e) => {
+    window.addEventListener('keydown', (e) => {
       window.__pressedKeys[e.code] = true;
     });
     window.addEventListener('keyup', (e) => {
@@ -1969,90 +1944,6 @@
 
         return true;
       }
-      if (key === 'Escape') {
-        e.preventDefault();
-        finalHeat.phase = 'HIGH_SCORES';
-        finalHeat.highScoreTimer = 8;
-        return true;
-      }
-      return false;
-    }
-
-    if (finalHeat.phase === 'HIGH_SCORES') {
-      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
-        e.preventDefault();
-        finishHighScoreFlow();
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  const nameInputEl = document.getElementById('name-entry-input');
-
-  function openMobileNameKeyboard() {
-    if (!nameInputEl || !finalHeat.active || finalHeat.phase !== 'NAME_ENTRY') return;
-    nameInputEl.value = '';
-    nameInputEl.focus({ preventScroll: true });
-  }
-
-  // Open the phone keyboard when tapping the canvas during NAME_ENTRY
-  window.addEventListener('pointerup', () => {
-    if (finalHeat.active && finalHeat.phase === 'NAME_ENTRY') {
-      openMobileNameKeyboard();
-    }
-  });
-
-  if (nameInputEl) {
-    nameInputEl.addEventListener('input', () => {
-      if (!finalHeat.active || finalHeat.phase !== 'NAME_ENTRY') return;
-
-      const cleaned = nameInputEl.value
-        .toUpperCase()
-        .replace(/[^A-Z0-9]/g, '')
-        .slice(0, 3);
-      nameInputEl.value = cleaned;
-
-      const padded = cleaned.padEnd(3, 'A');
-      finalHeat.entryInitials = [padded[0], padded[1], padded[2]];
-      finalHeat.entryIndex = Math.min(2, cleaned.length);
-      finalHeat.highScoreTimer = 15;
-    });
-
-    nameInputEl.addEventListener('keydown', (e) => {
-      if (!finalHeat.active || finalHeat.phase !== 'NAME_ENTRY') return;
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        nameInputEl.blur();
-        commitHighScoreEntry();
-      }
-    });
-  }
-
-  function submitHighScoreToFirebase(initials, score) {
-    // 1. Add any 3-letter words you want to block here:
-    const blockedInitials = ["KKK", "ASS", "FUK"];
-
-    // 2. Standardize and check the initials
-    let cleanInitials = initials.trim().toUpperCase();
-
-    // 3. If it's on the blocklist, change it to a cool, safe default!
-    if (blockedInitials.includes(cleanInitials)) {
-      cleanInitials = "V8G";
-    }
-
-    // 4. Save to Firebase
-    if (typeof firebase !== 'undefined') {
-      firebase.database().ref('leaderboard').push({
-        initials: cleanInitials,
-        score: score,
-        timestamp: Date.now()
-      }).then(() => {
-        console.log(`Score successfully saved to Firebase as ${cleanInitials}!`);
-      }).catch((error) => {
-        console.error("Firebase error saving score:", error);
-      });
     } else {
       console.warn("Firebase global object is not loaded yet.");
     }
@@ -2077,15 +1968,21 @@
         if (entries.length > 0) {
           entries.sort((a, b) => b.score - a.score);
           finalHeat.highScores = saveHighScores(entries);
+          window.dispatchEvent(new CustomEvent('v8:highscores-updated', {
+            detail: { highScores: finalHeat.highScores }
+          }));
+
         }
       })
       .catch((err) => console.warn('Could not load global high scores:', err));
   }
 
   loadGlobalHighScoresFromFirebase();
+
   window.addEventListener('keydown', (e) => {
     handleHighScoreKeyDown(e);
   });
 })();
+
 
 
