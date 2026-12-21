@@ -2006,43 +2006,36 @@
   }
 
   function submitHighScoreToFirebase(initials, score) {
-    // ...your existing Firebase save code...
-      .then(() => {
-    console.log(`Score successfully saved to Firebase as ${cleanInitials}!`);
-  })
-      .catch((error) => {
+    // 1. Add any 3-letter words you want to block here:
+    const blockedInitials = ["KKK", "ASS", "FUK"];
+
+    // 2. Standardize and check the initials
+    let cleanInitials = initials.trim().toUpperCase();
+
+    // 3. If it's on the blocklist, change it to a cool, safe default!
+    if (blockedInitials.includes(cleanInitials)) {
+      cleanInitials = "V8G";
+    }
+
+    // 4. Save to Firebase
+    if (typeof firebase !== 'undefined') {
+      firebase.database().ref('leaderboard').push({
+        initials: cleanInitials,
+        score: score,
+        timestamp: Date.now()
+      }).then(() => {
+        console.log(`Score successfully saved to Firebase as ${cleanInitials}!`);
+      }).catch((error) => {
         console.error("Firebase error saving score:", error);
       });
-  } // <-- around line 2031
-
-  // 👇 PASTE THE NEW BLOCK RIGHT HERE 👇
-  function loadGlobalHighScoresFromFirebase() {
-    if (typeof firebase === 'undefined' || !firebase.database) return;
-
-    firebase.database().ref('highScores') // <-- match the exact ref(...) name used above
-      .orderByChild('score')
-      .limitToLast(5)
-      .once('value')
-      .then((snapshot) => {
-        const entries = [];
-        snapshot.forEach((child) => {
-          const val = child.val();
-          if (val && typeof val.score === 'number') {
-            entries.push({ initials: val.initials || 'AAA', score: val.score });
-          }
-        });
-
-        if (entries.length > 0) {
-          entries.sort((a, b) => b.score - a.score);
-          finalHeat.highScores = saveHighScores(entries);
-        }
-      })
-      .catch((err) => console.warn('Could not load global high scores:', err));
+    } else {
+      console.warn("Firebase global object is not loaded yet.");
+    }
   }
-
-  loadGlobalHighScoresFromFirebase();
-  // 👆 END OF NEW BLOCK 👆
 
   window.addEventListener('keydown', (e) => {
     handleHighScoreKeyDown(e);
   });
+})();
+
+
