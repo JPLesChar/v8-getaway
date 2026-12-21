@@ -1934,7 +1934,7 @@
         // 1. Grab the 3 letters the player entered
         const initials = finalHeat.entryInitials.join('');
         // 2. Grab the score
-        const score = finalHeat.score || 0;
+        const score = finalHeat.finalRunScore ?? finalHeat.pendingScore ?? window.getGameScore?.() ?? 0;
 
         // 3. Commit locally as usual
         commitHighScoreEntry();
