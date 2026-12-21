@@ -1966,11 +1966,10 @@
 
   const nameInputEl = document.getElementById('name-entry-input');
 
-  // Call this inside draw() or update()
-  function syncMobileNameInputVisibility() {
-    if (!nameInputEl) return;
-    const active = !!(finalHeat.active && finalHeat.phase === 'NAME_ENTRY');
-    nameInputEl.style.pointerEvents = active ? 'auto' : 'none';
+  function openMobileNameKeyboard() {
+    if (!nameInputEl || !finalHeat.active || finalHeat.phase !== 'NAME_ENTRY') return;
+    nameInputEl.value = '';
+    nameInputEl.focus({ preventScroll: true });
   }
 
   // Open the phone keyboard when tapping the canvas during NAME_ENTRY
