@@ -1968,8 +1968,8 @@
 
   function syncMobileNameInputVisibility() {
     if (!nameInputEl) return;
-    const active = !!(finalHeat.active && finalHeat.phase === 'NAME_ENTRY');
-    nameInputEl.style.display = active ? 'block' : 'none';
+    const shouldShow = !!(finalHeat.active && finalHeat.phase === 'NAME_ENTRY');
+    nameInputEl.style.display = shouldShow ? 'block' : 'none';
   }
 
 
@@ -1981,14 +1981,9 @@
   });
 
   if (nameInputEl) {
-    ['pointerdown', 'touchstart', 'mousedown'].forEach((evt) => {
-      nameInputEl.addEventListener(evt, (e) => {
-        e.stopPropagation();
-      });
-    });
-
     nameInputEl.addEventListener('input', () => {
       if (!finalHeat.active || finalHeat.phase !== 'NAME_ENTRY') return;
+
       const cleaned = nameInputEl.value
         .toUpperCase()
         .replace(/[^A-Z0-9]/g, '')
@@ -2010,7 +2005,6 @@
       }
     });
   }
-
 
   function submitHighScoreToFirebase(initials, score) {
     // 1. Add any 3-letter words you want to block here:
