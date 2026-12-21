@@ -889,7 +889,32 @@
   // Expose lightweight key listener so player nudges work even if main game uses its own key map
   if (typeof window !== 'undefined') {
     window.__pressedKeys = window.__pressedKeys || {};
-    window.addEventListener('keydown', (e) => {
+    function loadGlobalHighScoresFromFirebase() {
+    if (typeof firebase === 'undefined' || !firebase.database) return;
+
+    firebase.database().ref('leaderboard')
+      .orderByChild('score')
+      .limitToLast(5)
+      .once('value')
+      .then((snapshot) => {
+        const entries = [];
+        snapshot.forEach((child) => {
+          const val = child.val();
+          if (val && typeof val.score === 'number') {
+            entries.push({ initials: val.initials || 'AAA', score: val.score });
+          }
+        });
+
+        if (entries.length > 0) {
+          entries.sort((a, b) => b.score - a.score);
+          finalHeat.highScores = saveHighScores(entries);
+        }
+      })
+      .catch((err) => console.warn('Could not load global high scores:', err));
+  }
+
+  loadGlobalHighScoresFromFirebase();
+  window.addEventListener('keydown', (e) => {
       window.__pressedKeys[e.code] = true;
     });
     window.addEventListener('keyup', (e) => {
@@ -2033,6 +2058,31 @@
     }
   }
 
+  function loadGlobalHighScoresFromFirebase() {
+    if (typeof firebase === 'undefined' || !firebase.database) return;
+
+    firebase.database().ref('leaderboard')
+      .orderByChild('score')
+      .limitToLast(5)
+      .once('value')
+      .then((snapshot) => {
+        const entries = [];
+        snapshot.forEach((child) => {
+          const val = child.val();
+          if (val && typeof val.score === 'number') {
+            entries.push({ initials: val.initials || 'AAA', score: val.score });
+          }
+        });
+
+        if (entries.length > 0) {
+          entries.sort((a, b) => b.score - a.score);
+          finalHeat.highScores = saveHighScores(entries);
+        }
+      })
+      .catch((err) => console.warn('Could not load global high scores:', err));
+  }
+
+  loadGlobalHighScoresFromFirebase();
   window.addEventListener('keydown', (e) => {
     handleHighScoreKeyDown(e);
   });
