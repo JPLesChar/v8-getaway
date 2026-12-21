@@ -1425,7 +1425,7 @@
         if (player._lastScoredLap === undefined) {
           player._lastScoredLap = player.lap || 1;
         } else if (player.lap > player._lastScoredLap) {
-          awardLiveFinalPoints(500);
+          awardLiveFinalPoints(777);
           player._lastScoredLap = player.lap;
         }
 
@@ -1434,7 +1434,7 @@
           player._lastRank = playerRank;
         } else if (playerRank >= 0 && playerRank < player._lastRank) {
           const positionsGained = player._lastRank - playerRank;
-          awardLiveFinalPoints(positionsGained * 250);
+          awardLiveFinalPoints(positionsGained * 333);
           player._lastRank = playerRank;
         } else if (playerRank > player._lastRank) {
           player._lastRank = playerRank;
