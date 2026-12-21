@@ -973,17 +973,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('pointerdown', (e) => {
-  if (e.target && e.target.closest && e.target.closest('button')) {
-    return;
-  }
-  if (canStartFromInput()) {
-    initAudio();
-    startNewGame();
-  }
-});
-
-
-window.addEventListener('pointerdown', (e) => {
+  if (e.target && e.target.id === 'name-entry-input') return;
   if (e.target && e.target.closest && e.target.closest('button')) {
     return;
   }
