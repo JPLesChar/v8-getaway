@@ -502,6 +502,15 @@ let gameState = 'START';
 let stateTimer = 0;
 let score = 0;
 let highScore = parseInt(localStorage.getItem('muscle_heist_high'), 10) || 0;
+window.addEventListener('v8:highscores-updated', (e) => {
+  const topScore = e.detail?.highScores?.[0]?.score || 0;
+  if (topScore > highScore) {
+    highScore = topScore;
+    localStorage.setItem('muscle_heist_high', highScore);
+    if (highScoreEl) highScoreEl.textContent = formatScore(highScore);
+  }
+});
+
 let heat = 1;
 let carsLeft = 3;
 let extraCarAwarded = false;
