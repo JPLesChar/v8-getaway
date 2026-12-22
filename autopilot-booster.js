@@ -219,7 +219,7 @@
     getState: () => state
   };
 })();
-// V8_AUTOPILOT_LOCK_PATCH: stabilize per-tile steering, pickup radius & gangster avoidance
+// V8_AUTOPILOT_LOCK_PATCH: stabilize per-tile steering, pickup radius, gangster avoidance & unstuck recovery
 (() => {
   const api = window.V8AutopilotBooster;
   if (!api || typeof api.update !== "function") return;
@@ -227,6 +227,10 @@
   const origUpdate = api.update.bind(api);
   let lastTileKey = "";
   let lockedDir = null;
+  let lastX = null;
+  let lastY = null;
+  let stuckFrames = 0;
+  let unstuckCooldown = 0;
 
   function isWalkableTile(r, c) {
     if (typeof map === "undefined" || !Array.isArray(map)) return true;
@@ -234,7 +238,7 @@
       return false;
     }
     const cell = map[r][c];
-    return cell !== 1 && cell !== "#";
+    return cell !== 1 && cell !== "#" && cell !== "W";
   }
 
   function getActiveGangsters() {
@@ -275,6 +279,31 @@
     return score;
   }
 
+  function pickEscapeDir(r, c, tile, cur, threats, allowReverse) {
+    if (typeof DIRS === "undefined") return null;
+    const revX = -(cur.x || 0);
+    const revY = -(cur.y || 0);
+    const allDirs = [DIRS.UP, DIRS.DOWN, DIRS.LEFT, DIRS.RIGHT].filter(Boolean);
+    const walkable = allDirs.filter(d => isWalkableTile(r + (d.y || 0), c + (d.x || 0)));
+    if (!walkable.length) return null;
+
+    const filtered = allowReverse
+      ? walkable
+      : walkable.filter(d => !((cur.x || cur.y) && d.x === revX && d.y === revY));
+    const pool = filtered.length ? filtered : walkable;
+
+    let bestDir = pool[0];
+    let bestScore = -Infinity;
+    for (const d of pool) {
+      const s = scoreDirection(d, r, c, tile, cur, threats, null);
+      if (s > bestScore) {
+        bestScore = s;
+        bestDir = d;
+      }
+    }
+    return bestDir;
+  }
+
   function pickAvoidanceDir(r, c, tile, cur, cand) {
     if (typeof DIRS === "undefined") return cand;
     if (typeof nosTimer === "number" && nosTimer > 0) return cand;
@@ -293,22 +322,8 @@
     const hazardRadiusTiles = 4.25;
     if (nearestTiles > hazardRadiusTiles) return cand;
 
-    const revX = -(cur.x || 0);
-    const revY = -(cur.y || 0);
-    const allDirs = [DIRS.UP, DIRS.DOWN, DIRS.LEFT, DIRS.RIGHT].filter(Boolean);
-    const nonReverse = allDirs.filter(d => !((cur.x || cur.y) && d.x === revX && d.y === revY));
-    const pool = nonReverse.length ? nonReverse : allDirs;
-
-    let bestDir = cand;
-    let bestScore = -Infinity;
-    for (const d of pool) {
-      const s = scoreDirection(d, r, c, tile, cur, threats, cand);
-      if (s > bestScore) {
-        bestScore = s;
-        bestDir = d;
-      }
-    }
-    return bestDir || cand;
+    const escaped = pickEscapeDir(r, c, tile, cur, threats, false);
+    return escaped || cand;
   }
 
   api.update = function patchedUpdate(dt, ...rest) {
@@ -337,15 +352,36 @@
     const res = origUpdate(dt, ...rest);
 
     if (st && st.autopilotTimer > 0 && typeof player !== "undefined" && typeof DIRS !== "undefined") {
+      if (unstuckCooldown > 0) unstuckCooldown--;
+
+      if (lastX !== null && lastY !== null) {
+        const moved = Math.hypot(player.x - lastX, player.y - lastY);
+        stuckFrames = moved < 0.6 ? stuckFrames + 1 : 0;
+      }
+      lastX = player.x;
+      lastY = player.y;
+
       const r = Math.floor(player.y / tile);
       const c = Math.floor(player.x / tile);
       const key = `${r},${c}`;
-
       const cur = player.dir || DIRS.NONE;
       const revX = -(cur.x || 0);
       const revY = -(cur.y || 0);
 
-      if (key !== lastTileKey || !lockedDir) {
+      if (stuckFrames >= 8 && unstuckCooldown === 0) {
+        const threats = getActiveGangsters();
+        const escapeDir = pickEscapeDir(r, c, tile, cur, threats, true);
+        if (escapeDir) {
+          lockedDir = escapeDir;
+          player.nextDir = escapeDir;
+          if (cur.x === 0 && cur.y === 0) {
+            player.dir = escapeDir;
+          }
+          lastTileKey = key;
+          stuckFrames = 0;
+          unstuckCooldown = 12;
+        }
+      } else if (key !== lastTileKey || !lockedDir) {
         lastTileKey = key;
         let cand = player.nextDir && (player.nextDir.x || player.nextDir.y) ? player.nextDir : cur;
         if (cand.x === revX && cand.y === revY && (cur.x || cur.y)) {
@@ -363,6 +399,10 @@
     } else {
       lastTileKey = "";
       lockedDir = null;
+      lastX = null;
+      lastY = null;
+      stuckFrames = 0;
+      unstuckCooldown = 0;
     }
 
     return res;
