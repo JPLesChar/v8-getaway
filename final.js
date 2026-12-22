@@ -1294,10 +1294,10 @@
 
   function resolveCarCollisions(dt) {
     const racers = finalHeat.racers;
-    const minLaneGap = 24;      // slightly wider side-by-side clearance (px)
-    const minTrackGap = 0.040;  // slightly wider nose-to-tail gap
-    const trackMinLane = -34;
-    const trackMaxLane = 34;
+    const minLaneGap = 28;      // slightly wider side-by-side clearance (px)
+    const minTrackGap = 0.048;  // slightly wider nose-to-tail gap
+    const trackMinLane = -36;
+    const trackMaxLane = 36;
 
     for (let pass = 0; pass < 6; pass++) {
       for (let i = 0; i < racers.length; i++) {
