@@ -511,7 +511,7 @@
     const leadPolice = finalHeat.racers.find((r) => r.isPolice || r.role === 'police' || (r.name && r.name.toUpperCase().includes('POLICE')));
     if (leadPolice) {
       leadPolice.isPaceLeader = true;
-      leadPolice.t = (leadPolice.t + 0.14) % 0.1; // way ahead of the grid during warmup
+      leadPolice.t = (leadPolice.t + 0.22) % 0.1; // way ahead of the grid during warmup
       leadPolice.laneOffset = 0;
       leadPolice.targetLaneOffset = 0;
     }
@@ -526,7 +526,7 @@
         isPaceCar: true,
         isPolice: true,
         color: '#1e3a8a',
-        t: 0.075, // ahead of the pack during warmup
+        t: 0.18, // ahead of the pack during warmup
         laneOffset: 0,
         targetLaneOffset: 0,
         baseSpeed: PLAYER_BASE_SPEED,
