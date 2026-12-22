@@ -195,3 +195,34 @@ body {
   transform: rotate(90deg);
   transform-origin: center center;
 }
+
+/* Final Heat Whole-Stage 1/4 Right Rotation */
+#game-stage:fullscreen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+  background: #050811;
+  overflow: hidden;
+  transform: none;
+}
+
+#game-stage:fullscreen #gameCanvas {
+  width: min(100vw, calc(100vh * (960 / 600)));
+  height: auto;
+  aspect-ratio: 960 / 600;
+  transform: none;
+}
+
+#game-stage:fullscreen.final-heat-rot90 {
+  transform: rotate(90deg);
+  transform-origin: center center;
+}
+
+#game-stage:fullscreen.final-heat-rot90 #gameCanvas {
+  width: min(96vh, calc(96vw * (960 / 600)));
+  height: auto;
+  aspect-ratio: 960 / 600;
+  transform: none;
+}
