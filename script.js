@@ -801,6 +801,7 @@ function startNextHeat() {
 
   if (heat >= 4 && window.finalHeat && typeof window.finalHeat.start === 'function') {
     gameState = 'FINAL_HEAT';
+    window.V8AutopilotBooster?.reset?.();
     window.finalHeat.start();
     if (typeof updateContinuousAudio === 'function') {
       updateContinuousAudio();
