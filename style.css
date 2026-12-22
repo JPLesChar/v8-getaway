@@ -139,13 +139,40 @@ body {
   font-weight: bold;
   touch-action: none;
 }
-/* Desktop Fullscreen Stage */
+/* Desktop Fullscreen Stage (Square-Safe) */
 #game-stage {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
+}
+
+#game-stage:fullscreen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+  background: #050811;
+  overflow: hidden;
+}
+
+#game-stage:fullscreen #gameCanvas {
+  --fs-box: min(92vw, 92vh);
+  width: var(--fs-box);
+  height: calc(var(--fs-box) * (600 / 960));
+  max-width: none;
+  max-height: none;
+  transform: none;
+  transform-origin: center center;
+}
+
+#game-stage:fullscreen.final-heat-rot90 #gameCanvas {
+  --fs-rot-box: min(92vw, 92vh);
+  width: var(--fs-rot-box);
+  height: calc(var(--fs-rot-box) * (600 / 960));
+  transform: rotate(90deg);
 }
 
 #game-stage:fullscreen {
