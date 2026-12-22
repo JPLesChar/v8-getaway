@@ -216,3 +216,73 @@
     getState: () => state
   };
 })();
+// V8_AUTOPILOT_LOCK_PATCH: stabilize per-tile steering & pickup radius
+(() => {
+  const api = window.V8AutopilotBooster;
+  if (!api || typeof api.update !== 'function') return;
+
+  const origUpdate = api.update.bind(api);
+  let lastTileKey = '';
+  let lockedDir = null;
+
+  api.update = function patchedUpdate(dt, ...rest) {
+    const st = api.getState?.();
+    const tile = typeof TILE === 'number' ? TILE : 34;
+
+    // 1) Forgiving tile-center pickup so slightly off-center frames still collect
+    if (st && Array.isArray(st.boosters) && typeof player !== 'undefined') {
+      const px = player.x / tile;
+      const py = player.y / tile;
+      const kept = [];
+      let picked = 0;
+      for (const b of st.boosters) {
+        const dist = Math.hypot(px - (b.c + 0.5), py - (b.r + 0.5));
+        if (dist <= 0.72) {
+          picked++;
+        } else {
+          kept.push(b);
+        }
+      }
+      if (picked > 0) {
+        st.boosters = kept;
+        st.autopilotTimer = Math.max(st.autopilotTimer || 0, 3.5);
+      }
+    }
+
+    const res = origUpdate(dt, ...rest);
+
+    // 2) Lock direction per tile & block instant 180° reversals while active
+    if (st && st.autopilotTimer > 0 && typeof player !== 'undefined' && typeof DIRS !== 'undefined') {
+      const r = Math.floor(player.y / tile);
+      const c = Math.floor(player.x / tile);
+      const key = `${r},${c}`;
+
+      const cur = player.dir || DIRS.NONE;
+      const revX = -(cur.x || 0);
+      const revY = -(cur.y || 0);
+
+      if (key !== lastTileKey || !lockedDir) {
+        lastTileKey = key;
+        const cand = player.nextDir && (player.nextDir.x || player.nextDir.y) ? player.nextDir : cur;
+        if (cand.x === revX && cand.y === revY && (cur.x || cur.y)) {
+          // Prefer a perpendicular DIRS entry if available
+          const perp = [DIRS.UP, DIRS.DOWN, DIRS.LEFT, DIRS.RIGHT].find(
+            d => d && !(d.x === revX && d.y === revY) && !(d.x === cur.x && d.y === cur.y)
+          );
+          lockedDir = perp || cur;
+        } else {
+          lockedDir = cand;
+        }
+      }
+
+      if (lockedDir) {
+        player.nextDir = lockedDir;
+      }
+    } else {
+      lastTileKey = '';
+      lockedDir = null;
+    }
+
+    return res;
+  };
+})();
