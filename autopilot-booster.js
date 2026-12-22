@@ -202,7 +202,10 @@
   function tick(nowMs) {
     if (state.lastFrameMs !== null) {
       const dt = Math.min(0.05, Math.max(0, (nowMs - state.lastFrameMs) / 1000));
-      update(dt);
+      const step = (window.V8AutopilotBooster && typeof window.V8AutopilotBooster.update === 'function')
+        ? window.V8AutopilotBooster.update
+        : update;
+      step(dt);
     }
     state.lastFrameMs = nowMs;
     requestAnimationFrame(tick);
@@ -251,7 +254,7 @@
 
     const res = origUpdate(dt, ...rest);
 
-    // 2) Lock direction per tile & block instant 180° reversals while active
+    // 2) Lock direction per tile & block instant 180Â° reversals while active
     if (st && st.autopilotTimer > 0 && typeof player !== 'undefined' && typeof DIRS !== 'undefined') {
       const r = Math.floor(player.y / tile);
       const c = Math.floor(player.x / tile);
@@ -265,7 +268,6 @@
         lastTileKey = key;
         const cand = player.nextDir && (player.nextDir.x || player.nextDir.y) ? player.nextDir : cur;
         if (cand.x === revX && cand.y === revY && (cur.x || cur.y)) {
-          // Prefer a perpendicular DIRS entry if available
           const perp = [DIRS.UP, DIRS.DOWN, DIRS.LEFT, DIRS.RIGHT].find(
             d => d && !(d.x === revX && d.y === revY) && !(d.x === cur.x && d.y === cur.y)
           );
