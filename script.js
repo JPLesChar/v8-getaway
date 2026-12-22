@@ -395,7 +395,9 @@ function updateContinuousAudio() {
     targetLoad = Math.min(4.85, (speedRatio * 3.15 + boostBonus) * pitPenalty);
   } else {
     const isMoving = player && player.dir && (player.dir.x !== 0 || player.dir.y !== 0);
-    targetLoad = nosTimer > 0 ? 1.45 : (isMoving ? 1.0 : 0.0);
+    const isAutopilotActive = Boolean(window.V8AutopilotBooster && typeof window.V8AutopilotBooster.isActive === "function" && window.V8AutopilotBooster.isActive());
+    // ~5,000 RPM V8 target when fast autopilot is active (6,000 RPM = 4.85 load)
+    targetLoad = isAutopilotActive ? 4.0 : (nosTimer > 0 ? 1.45 : (isMoving ? 1.0 : 0.0));
   }
 
   const spoolRate = targetLoad > synth.rpmLoad ? 0.075 : 0.05;
@@ -449,12 +451,13 @@ function updateContinuousAudio() {
     synth.exhaustGain.gain.setTargetAtTime(exhaustVol, now, 0.035);
   }
 
-  // Trigger dry double-pop when NOS boost ends
-  if (synth.wasBoosting && nosTimer <= 0) {
+  // Trigger dry double-pop when NOS boost or autopilot ends
+  const isBoostAudioActive = nosTimer > 0 || Boolean(window.V8AutopilotBooster && typeof window.V8AutopilotBooster.isActive === "function" && window.V8AutopilotBooster.isActive());
+  if (synth.wasBoosting && !isBoostAudioActive) {
     playExhaustPop();
     setTimeout(playExhaustPop, 95);
   }
-  synth.wasBoosting = nosTimer > 0;
+  synth.wasBoosting = isBoostAudioActive;
 
   if (isFinalHeatRacing) {
     if (synth.sirenGain) {
