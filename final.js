@@ -1389,6 +1389,7 @@
       for (const r of finalHeat.racers) {
         updateRacer(r, clampedDt);
       }
+      resolveCarCollisions(clampedDt);
       updateNascarAudio();
       return;
     }
