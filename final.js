@@ -3,7 +3,7 @@
   const PIT_DURATION = 1.4; // seconds to refuel
   const FUEL_DRAIN_PER_SEC = 2.2;
   const BOOST_DURATION = 0.85;
-  const WARMUP_SPEED_MULT = 0.52;
+  const WARMUP_SPEED_MULT = 0.58;
   const WARMUP_SPACING = 0.085;
   const RACING_LANES = [-18, -6, 6, 18];
   const AI_DIFFICULTY = 0.98; // 0.92 = easier, 0.98 = balanced Heat 4, 1.04 = tougher
@@ -391,7 +391,7 @@
       isVIP: false,
       isPolice: false,
       color: '#38bdf8',
-      baseSpeed: 0.1040
+      baseSpeed: 0.0749
     });
 
     roster.push({
@@ -401,7 +401,7 @@
       isVIP: true,
       isPolice: false,
       color: '#facc15',
-      baseSpeed: 0.1095
+      baseSpeed: 0.0788
     });
 
     // Exact 3 Rival Gangster Skull Cruisers from Heats 1-3
@@ -425,7 +425,7 @@
         bodyColor: g.bodyColor || '#27121c',
         accentColor: g.accentColor || '#ff0055',
         skullColor: g.skullColor || '#f8fafc',
-        baseSpeed: 0.1035 + (idx % 3) * 0.0015
+        baseSpeed: 0.0745 + (idx % 3) * 0.0015
       });
     });
 
@@ -443,7 +443,7 @@
         isVIP: false,
         isPolice: true,
         color: '#38bdf8',
-        baseSpeed: 0.1045 + idx * 0.001
+        baseSpeed: 0.0752 + idx * 0.001
       });
     });
 
@@ -1016,9 +1016,9 @@
     if (finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN') {
       if (r.isPlayer) {
         const { left, right, throttle, brake } = readPlayerControls();
-        if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 64 * dt);
-        if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 64 * dt);
-        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.5);
+        if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 42 * dt);
+        if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 42 * dt);
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 4.8);
 
         let warmupMult = WARMUP_SPEED_MULT;
         if (throttle) warmupMult += 0.12;
@@ -1120,9 +1120,9 @@
       // Crisp final-lap handling: hold your chosen line, match late-lap pace, and accelerate snappily
       const { left, right, throttle, brake } = readPlayerControls();
       const minLeftOffset = (r.t >= 0.72 && r.t <= 0.86 && (r.pitCooldown || 0) <= 0) ? -34 : -23;
-      if (left) r.targetLaneOffset = Math.max(minLeftOffset, r.targetLaneOffset - 64 * dt);
+      if (left) r.targetLaneOffset = Math.max(minLeftOffset, r.targetLaneOffset - 42 * dt);
 
-      if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 64 * dt);
+      if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 42 * dt);
       if (!left && !right) {
         // Gentle settle only when very close to the center groove so lines stay planted
         if (Math.abs(r.targetLaneOffset) < 6) {
@@ -1130,7 +1130,7 @@
         }
       }
 
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 10.5);
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 4.8);
 
       // Player slipstream drafting: tuck behind a car ahead for a speed surge
       let playerDrafting = false;
@@ -1153,7 +1153,7 @@
       if (r.fuel <= 0) speedMult *= 0.65;
 
       const desiredSpeed = r.baseSpeed * speedMult;
-      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 7.5);
+      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 3.2);
 
       // Aggressive AI: hunt boost pads, pass blocked lanes, draft, and push late
     } else {
@@ -1223,7 +1223,7 @@
 
       // Keep AI locked within the 3-lane racing band
       r.targetLaneOffset = Math.max(-22, Math.min(22, r.targetLaneOffset));
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6.5);
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 3.2);
 
       const leader = finalHeat.racers.reduce(
         (best, cur) => (cur.progressScore > best.progressScore ? cur : best),
@@ -1242,7 +1242,7 @@
       }
 
       const desiredSpeed = r.baseSpeed * aiMult;
-      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 6.5);
+      r.speed += (desiredSpeed - r.speed) * Math.min(1, dt * 3.0);
     }
 
 
