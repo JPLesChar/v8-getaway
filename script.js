@@ -1929,4 +1929,5 @@ updateHUD();
 startDemoOnLoad();
 if (rafId !== null) cancelAnimationFrame(rafId);
 lastFrameTime = performance.now();
+  if (window.V8AutopilotBooster && typeof window.V8AutopilotBooster.draw === "function") { window.V8AutopilotBooster.draw(ctx); }
 rafId = requestAnimationFrame(loop);

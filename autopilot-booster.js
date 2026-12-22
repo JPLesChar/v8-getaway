@@ -6,7 +6,7 @@
 
   const state = {
     boosters: [],
-    spawnTimer: 6,
+    spawnTimer: 2,
     autopilotTimer: 0,
     lastFrameMs: null
   };
@@ -22,15 +22,15 @@
     return true;
   }
 
-  function getGrid() {
-    if (typeof grid !== 'undefined' && Array.isArray(grid)) return grid;
+  function getMapGrid() {
     if (typeof map !== 'undefined' && Array.isArray(map)) return map;
+    if (typeof grid !== 'undefined' && Array.isArray(grid)) return grid;
     if (typeof maze !== 'undefined' && Array.isArray(maze)) return maze;
     return null;
   }
 
   function getTileSize() {
-    return typeof TILE === 'number' && TILE > 0 ? TILE : 24;
+    return (typeof TILE === 'number' && TILE > 0) ? TILE : 34;
   }
 
   function isWall(cell) {
@@ -38,7 +38,6 @@
   }
 
   function isSmallDot(cell) {
-    // Only small dots; explicitly exclude power pellets (e.g., 3, 'o', 'O', 'P')
     return cell === 2 || cell === '.';
   }
 
@@ -46,17 +45,20 @@
     if (state.boosters.length >= MAX_BOOSTERS) return;
     const candidates = [];
     for (let r = 0; r < g.length; r++) {
-      for (let c = 0; c < g[r].length; c++) {
-        if (isWall(g[r][c])) continue;
+      const row = g[r];
+      if (!Array.isArray(row) && typeof row !== 'string') continue;
+      for (let c = 0; c < row.length; c++) {
+        const cell = row[c];
+        if (isWall(cell)) continue;
         const occupied = state.boosters.some((b) => b.r === r && b.c === c);
-        if (!occupied && Math.hypot(r - pRow, c - pCol) >= 4) {
+        if (!occupied && Math.hypot(r - pRow, c - pCol) >= 3) {
           candidates.push({ r, c });
         }
       }
     }
     if (!candidates.length) return;
     const pick = candidates[Math.floor(Math.random() * candidates.length)];
-    state.boosters.push({ r: pick.r, c: pick.c, ttl: 14, pulse: 0 });
+    state.boosters.push({ r: pick.r, c: pick.c, ttl: 20, pulse: 0 });
   }
 
   function chooseDir(g, r, c) {
@@ -70,14 +72,16 @@
 
     const dots = [];
     for (let rr = 0; rr < g.length; rr++) {
-      for (let cc = 0; cc < g[rr].length; cc++) {
-        if (isSmallDot(g[rr][cc])) dots.push({ r: rr, c: cc });
+      const row = g[rr];
+      if (!row) continue;
+      for (let cc = 0; cc < row.length; cc++) {
+        if (isSmallDot(row[cc])) dots.push({ r: rr, c: cc });
       }
     }
     if (!dots.length) return null;
 
     const ghostTiles = (typeof ghosts !== 'undefined' && Array.isArray(ghosts) ? ghosts : [])
-      .filter((gh) => !gh.inHideout && !gh.wrecked)
+      .filter((gh) => gh && !gh.inHideout && !gh.wrecked)
       .map((gh) => ({
         r: Math.floor((gh.y ?? 0) / getTileSize()),
         c: Math.floor((gh.x ?? 0) / getTileSize())
@@ -98,10 +102,7 @@
         if (d < minGhost) minGhost = d;
       }
 
-      let hazard = 0;
-      if (minGhost <= 1) hazard = 500;
-      else if (minGhost === 2) hazard = 60;
-
+      const hazard = minGhost <= 1 ? 500 : (minGhost === 2 ? 60 : 0);
       let nearestDot = Infinity;
       for (const dtTile of dots) {
         const d = Math.abs(dtTile.r - nr) + Math.abs(dtTile.c - nc);
@@ -114,7 +115,6 @@
         best = opt.dir;
       }
     }
-
     return best;
   }
 
@@ -128,7 +128,7 @@
     const tile = getTileSize();
     const pRow = Math.floor(player.y / tile);
     const pCol = Math.floor(player.x / tile);
-    const g = getGrid();
+    const g = getMapGrid();
 
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0 && g) {
@@ -199,7 +199,6 @@
     }
   }
 
-  // Self-ticking fallback if script.js does not manually invoke hooks yet
   function tick(nowMs) {
     if (state.lastFrameMs !== null) {
       const dt = Math.min(0.05, Math.max(0, (nowMs - state.lastFrameMs) / 1000));
