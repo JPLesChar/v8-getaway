@@ -219,21 +219,103 @@
     getState: () => state
   };
 })();
-// V8_AUTOPILOT_LOCK_PATCH: stabilize per-tile steering & pickup radius
+// V8_AUTOPILOT_LOCK_PATCH: stabilize per-tile steering, pickup radius & gangster avoidance
 (() => {
   const api = window.V8AutopilotBooster;
-  if (!api || typeof api.update !== 'function') return;
+  if (!api || typeof api.update !== "function") return;
 
   const origUpdate = api.update.bind(api);
-  let lastTileKey = '';
+  let lastTileKey = "";
   let lockedDir = null;
+
+  function isWalkableTile(r, c) {
+    if (typeof map === "undefined" || !Array.isArray(map)) return true;
+    if (r < 0 || c < 0 || r >= map.length || !Array.isArray(map[r]) || c >= map[r].length) {
+      return false;
+    }
+    const cell = map[r][c];
+    return cell !== 1 && cell !== "#";
+  }
+
+  function getActiveGangsters() {
+    if (typeof gangsters === "undefined" || !Array.isArray(gangsters)) return [];
+    return gangsters.filter(g => g && !g.inHideout && !g.wrecked);
+  }
+
+  function scoreDirection(dir, r, c, tile, cur, threats, preferredDir) {
+    const nr = r + (dir.y || 0);
+    const nc = c + (dir.x || 0);
+    if (!isWalkableTile(nr, nc)) return -Infinity;
+
+    const pts = [
+      { x: (nc + 0.5) * tile, y: (nr + 0.5) * tile, weight: 1.0 },
+      { x: (nc + (dir.x || 0) + 0.5) * tile, y: (nr + (dir.y || 0) + 0.5) * tile, weight: 0.65 }
+    ];
+
+    let minDanger = Infinity;
+    let sumDanger = 0;
+
+    for (const g of threats) {
+      for (const p of pts) {
+        const dTiles = Math.hypot(p.x - g.x, p.y - g.y) / tile;
+        const weighted = dTiles / p.weight;
+        if (weighted < minDanger) minDanger = weighted;
+        if (dTiles < 5.0) {
+          sumDanger += (5.0 - dTiles) * p.weight;
+        }
+      }
+    }
+
+    let score = (Number.isFinite(minDanger) ? minDanger * 10 : 100) - sumDanger * 4;
+    if (preferredDir && dir.x === preferredDir.x && dir.y === preferredDir.y) {
+      score += 1.25;
+    } else if (cur && dir.x === cur.x && dir.y === cur.y) {
+      score += 0.5;
+    }
+    return score;
+  }
+
+  function pickAvoidanceDir(r, c, tile, cur, cand) {
+    if (typeof DIRS === "undefined") return cand;
+    if (typeof nosTimer === "number" && nosTimer > 0) return cand;
+
+    const threats = getActiveGangsters();
+    if (!threats.length) return cand;
+
+    const px = (c + 0.5) * tile;
+    const py = (r + 0.5) * tile;
+    let nearestTiles = Infinity;
+    for (const g of threats) {
+      const d = Math.hypot(px - g.x, py - g.y) / tile;
+      if (d < nearestTiles) nearestTiles = d;
+    }
+
+    const hazardRadiusTiles = 4.25;
+    if (nearestTiles > hazardRadiusTiles) return cand;
+
+    const revX = -(cur.x || 0);
+    const revY = -(cur.y || 0);
+    const allDirs = [DIRS.UP, DIRS.DOWN, DIRS.LEFT, DIRS.RIGHT].filter(Boolean);
+    const nonReverse = allDirs.filter(d => !((cur.x || cur.y) && d.x === revX && d.y === revY));
+    const pool = nonReverse.length ? nonReverse : allDirs;
+
+    let bestDir = cand;
+    let bestScore = -Infinity;
+    for (const d of pool) {
+      const s = scoreDirection(d, r, c, tile, cur, threats, cand);
+      if (s > bestScore) {
+        bestScore = s;
+        bestDir = d;
+      }
+    }
+    return bestDir || cand;
+  }
 
   api.update = function patchedUpdate(dt, ...rest) {
     const st = api.getState?.();
-    const tile = typeof TILE === 'number' ? TILE : 34;
+    const tile = typeof TILE === "number" ? TILE : 34;
 
-    // 1) Forgiving tile-center pickup so slightly off-center frames still collect
-    if (st && Array.isArray(st.boosters) && typeof player !== 'undefined') {
+    if (st && Array.isArray(st.boosters) && typeof player !== "undefined") {
       const px = player.x / tile;
       const py = player.y / tile;
       const kept = [];
@@ -254,8 +336,7 @@
 
     const res = origUpdate(dt, ...rest);
 
-    // 2) Lock direction per tile & block instant 180° reversals while active
-    if (st && st.autopilotTimer > 0 && typeof player !== 'undefined' && typeof DIRS !== 'undefined') {
+    if (st && st.autopilotTimer > 0 && typeof player !== "undefined" && typeof DIRS !== "undefined") {
       const r = Math.floor(player.y / tile);
       const c = Math.floor(player.x / tile);
       const key = `${r},${c}`;
@@ -266,22 +347,21 @@
 
       if (key !== lastTileKey || !lockedDir) {
         lastTileKey = key;
-        const cand = player.nextDir && (player.nextDir.x || player.nextDir.y) ? player.nextDir : cur;
+        let cand = player.nextDir && (player.nextDir.x || player.nextDir.y) ? player.nextDir : cur;
         if (cand.x === revX && cand.y === revY && (cur.x || cur.y)) {
           const perp = [DIRS.UP, DIRS.DOWN, DIRS.LEFT, DIRS.RIGHT].find(
             d => d && !(d.x === revX && d.y === revY) && !(d.x === cur.x && d.y === cur.y)
           );
-          lockedDir = perp || cur;
-        } else {
-          lockedDir = cand;
+          cand = perp || cur;
         }
+        lockedDir = pickAvoidanceDir(r, c, tile, cur, cand);
       }
 
       if (lockedDir) {
         player.nextDir = lockedDir;
       }
     } else {
-      lastTileKey = '';
+      lastTileKey = "";
       lockedDir = null;
     }
 
