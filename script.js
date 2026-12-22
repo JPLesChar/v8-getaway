@@ -689,7 +689,7 @@ function resetPositions() {
   player.x = 6.5 * TILE;
   player.y = 13.5 * TILE;
   player.dir = DIRS.LEFT;
-  if (window.V8AutopilotBooster?.isActive?.()) return;
+  window.V8AutopilotBooster?.reset?.();
   player.nextDir = DIRS.LEFT;
   player.speed = Math.min(2.15, 1.75 + (heat - 1) * 0.04);
 
