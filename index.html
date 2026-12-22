@@ -29,7 +29,8 @@
     </header>
 
     <div class="canvas-wrap">
-      <canvas id="gameCanvas" width="442" height="510"></canvas>
+      <button id="btn-fullscreen" type="button">Fullscreen</button>
+<div id="game-stage"><canvas id="gameCanvas" width="442" height="510"></canvas></div>
       <div id="overlay" class="overlay">
         <h2 id="overlay-title">HIGHWAY CHASE</h2>
         <p id="overlay-sub">PRESS [SPACE] OR TAP TO START</p>
@@ -67,6 +68,7 @@
   <script src="demo.js"></script>
   <script src="script.js"></script>
   <script src="final.js"></script>
+<script src="fullscreen.js"></script>
 
   <script>
     if ('serviceWorker' in navigator) {
