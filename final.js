@@ -452,10 +452,10 @@
 
   function createBoosters() {
     return [
-      { id: 'b1', t: 0.16, lane: -18, cooldown: 0 },
-      { id: 'b2', t: 0.41, lane: 18, cooldown: 0 },
-      { id: 'b3', t: 0.66, lane: -18, cooldown: 0 },
-      { id: 'b4', t: 0.88, lane: 18, cooldown: 0 }
+      { id: 'b1', t: 0.16, lane: -28, cooldown: 0 },
+      { id: 'b2', t: 0.41, lane: 28, cooldown: 0 },
+      { id: 'b3', t: 0.66, lane: -28, cooldown: 0 },
+      { id: 'b4', t: 0.88, lane: 28, cooldown: 0 }
     ];
   }
 
