@@ -1515,6 +1515,7 @@
       }
 
     } else if (finalHeat.phase === 'HIGH_SCORES') {
+      if (typeof syncMobileInitialsOverlay === 'function') syncMobileInitialsOverlay();
       finalHeat.phaseTimer = Math.max(0, (finalHeat.phaseTimer || 0) - clampedDt);
       if (finalHeat.phaseTimer <= 0) {
         cleanup();
@@ -1677,6 +1678,7 @@
     ctx.fillStyle = '#facc15';
     ctx.font = 'bold 32px monospace';
 
+    syncMobileInitialsOverlay();
     if (finalHeat.phase === 'NAME_ENTRY') {
       ctx.fillText('NEW HIGH SCORE!', w / 2, h * 0.22);
 
@@ -1705,6 +1707,7 @@
       ctx.font = '15px monospace';
       ctx.fillText('ARROWS / A-Z TO EDIT  •  ENTER TO SAVE', w / 2, h * 0.64);
     } else if (finalHeat.phase === 'HIGH_SCORES') {
+      if (typeof syncMobileInitialsOverlay === 'function') syncMobileInitialsOverlay();
       ctx.fillText('HIGH SCORES', w / 2, h * 0.22);
 
       ctx.font = '22px monospace';
@@ -1870,6 +1873,145 @@
     finalHeat.highScoreTimer = 15;
   }
 
+  const MOBILE_INITIALS_CHARS = HIGH_SCORE_INITIAL_CHARS || 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let mobileInitialsEl = null;
+  let mobileInitialsSubmitting = false;
+
+  function ensureMobileInitialsOverlay() {
+    if (mobileInitialsEl || typeof document === 'undefined') return mobileInitialsEl;
+
+    if (!document.getElementById('v8-mobile-initials-style')) {
+      const style = document.createElement('style');
+      style.id = 'v8-mobile-initials-style';
+      style.textContent = `
+        #v8-mobile-initials[hidden] { display: none; }
+        #v8-mobile-initials {
+          position: fixed; inset: 0; z-index: 9999;
+          display: grid; place-items: center; padding: 16px;
+          background: rgba(5, 8, 15, 0.78);
+          pointer-events: auto;
+        }
+        .v8-mi-card {
+          width: min(360px, 100%);
+          background: #121622; border: 2px solid #f59e0b; border-radius: 14px;
+          padding: 20px; color: #f8fafc; font-family: monospace; text-align: center;
+          touch-action: manipulation;
+        }
+        .v8-mi-title { font-size: 20px; font-weight: 800; color: #fbbf24; letter-spacing: 1px; }
+        .v8-mi-score { margin-top: 6px; font-size: 14px; color: #cbd5e1; }
+        .v8-mi-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0; }
+        .v8-mi-col { display: flex; flex-direction: column; gap: 6px; }
+        .v8-mi-btn, .v8-mi-slot {
+          min-height: 48px; border-radius: 8px; font-family: monospace; font-weight: 700;
+          border: 1px solid rgba(255,255,255,0.22); background: #1e2538; color: #f8fafc;
+          touch-action: manipulation;
+        }
+        .v8-mi-btn { font-size: 20px; }
+        .v8-mi-slot { font-size: 30px; background: #29334d; border-color: #f59e0b; }
+        .v8-mi-submit {
+          width: 100%; min-height: 52px; border: 0; border-radius: 10px;
+          background: #f59e0b; color: #0f172a; font-family: monospace;
+          font-size: 18px; font-weight: 900; letter-spacing: 0.5px;
+          touch-action: manipulation;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    const wrap = document.createElement('div');
+    wrap.id = 'v8-mobile-initials';
+    wrap.hidden = true;
+    wrap.innerHTML =
+      '<div class="v8-mi-card" role="dialog" aria-label="Enter initials">' +
+        '<div class="v8-mi-title">NEW HIGH SCORE!</div>' +
+        '<div class="v8-mi-score" id="v8-mi-score">SCORE: 0</div>' +
+        '<div class="v8-mi-slots">' +
+          [0, 1, 2].map((i) =>
+            '<div class="v8-mi-col" data-idx="' + i + '">' +
+              '<button type="button" class="v8-mi-btn" data-dir="1" aria-label="Next character ' + (i + 1) + '">&#9650;</button>' +
+              '<button type="button" class="v8-mi-slot" aria-label="Character ' + (i + 1) + '">A</button>' +
+              '<button type="button" class="v8-mi-btn" data-dir="-1" aria-label="Previous character ' + (i + 1) + '">&#9660;</button>' +
+            '</div>'
+          ).join('') +
+        '</div>' +
+        '<button type="button" class="v8-mi-submit" id="v8-mi-submit">SAVE SCORE</button>' +
+      '</div>';
+
+    ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click'].forEach((evt) => {
+      wrap.addEventListener(evt, (e) => e.stopPropagation(), { passive: false });
+    });
+
+    wrap.querySelectorAll('.v8-mi-col').forEach((col) => {
+      const idx = Number(col.dataset.idx);
+      const step = (delta) => {
+        if (!Array.isArray(finalHeat.entryInitials) || finalHeat.entryInitials.length < 3) {
+          finalHeat.entryInitials = ['A', 'A', 'A'];
+        }
+        finalHeat.entryIndex = idx;
+        const cur = finalHeat.entryInitials[idx] || 'A';
+        const pos = Math.max(0, MOBILE_INITIALS_CHARS.indexOf(cur));
+        const next = (pos + delta + MOBILE_INITIALS_CHARS.length) % MOBILE_INITIALS_CHARS.length;
+        finalHeat.entryInitials[idx] = MOBILE_INITIALS_CHARS[next];
+        finalHeat.highScoreTimer = 15;
+        if (navigator.vibrate) { try { navigator.vibrate(10); } catch {} }
+        syncMobileInitialsOverlay();
+      };
+
+      col.querySelectorAll('.v8-mi-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => { e.preventDefault(); step(Number(btn.dataset.dir)); });
+      });
+      col.querySelector('.v8-mi-slot').addEventListener('click', (e) => { e.preventDefault(); step(1); });
+    });
+
+    wrap.querySelector('#v8-mi-submit').addEventListener('click', (e) => {
+      e.preventDefault();
+      if (mobileInitialsSubmitting || finalHeat.phase !== 'NAME_ENTRY') return;
+      mobileInitialsSubmitting = true;
+      try {
+        if (!Array.isArray(finalHeat.entryInitials) || finalHeat.entryInitials.length < 3) {
+          finalHeat.entryInitials = ['A', 'A', 'A'];
+        }
+        const initials = finalHeat.entryInitials.join('');
+        const score = finalHeat.finalRunScore ?? finalHeat.pendingScore ?? window.getGameScore?.() ?? 0;
+        commitHighScoreEntry();
+        if (typeof submitHighScoreToFirebase === 'function') {
+          submitHighScoreToFirebase(initials, score);
+        }
+        window.dispatchEvent(new CustomEvent('v8:highscores-updated', {
+          detail: { highScores: finalHeat.highScores }
+        }));
+      } finally {
+        mobileInitialsSubmitting = false;
+        syncMobileInitialsOverlay();
+      }
+    });
+
+    document.body.appendChild(wrap);
+    mobileInitialsEl = wrap;
+    return wrap;
+  }
+
+  function syncMobileInitialsOverlay() {
+    const el = ensureMobileInitialsOverlay();
+    if (!el) return;
+    const show = Boolean(finalHeat && finalHeat.active && finalHeat.phase === 'NAME_ENTRY');
+    el.hidden = !show;
+    if (!show) return;
+
+    const initials = Array.isArray(finalHeat.entryInitials) && finalHeat.entryInitials.length === 3
+      ? finalHeat.entryInitials
+      : ['A', 'A', 'A'];
+    const activeIdx = Math.max(0, Math.min(2, finalHeat.entryIndex || 0));
+    const score = finalHeat.finalRunScore ?? finalHeat.pendingScore ?? window.getGameScore?.() ?? 0;
+
+    const scoreEl = el.querySelector('#v8-mi-score');
+    if (scoreEl) scoreEl.textContent = 'SCORE: ' + score;
+
+    el.querySelectorAll('.v8-mi-slot').forEach((slot, i) => {
+      slot.textContent = initials[i] || 'A';
+      slot.style.outline = i === activeIdx ? '2px solid #fef08a' : 'none';
+    });
+  }
   function commitHighScoreEntry() {
     const initials = (finalHeat.entryInitials || ['A', 'A', 'A']).join('');
     const nextBoard = loadHighScores().concat({
@@ -1898,6 +2040,7 @@
   function handleHighScoreKeyDown(e) {
     if (!finalHeat.active) return false;
 
+    syncMobileInitialsOverlay();
     if (finalHeat.phase === 'NAME_ENTRY') {
       if (!Array.isArray(finalHeat.entryInitials) || finalHeat.entryInitials.length < 3) {
         finalHeat.entryInitials = ['A', 'A', 'A'];
