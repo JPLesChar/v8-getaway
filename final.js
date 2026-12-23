@@ -689,6 +689,46 @@
     windGain.connect(ctx.destination);
     windSrc.start();
 
+    // Continuous V8 pack rumble (fades in after the 3-2-1 countdown)
+    const masterGain = ctx.createGain();
+    masterGain.gain.value = 0.0001;
+
+    const engineFilter = ctx.createBiquadFilter();
+    engineFilter.type = 'lowpass';
+    engineFilter.frequency.value = 420;
+    engineFilter.Q.value = 1.8;
+
+    const v8Osc1 = ctx.createOscillator();
+    v8Osc1.type = 'sawtooth';
+    v8Osc1.frequency.value = 92;
+
+    const v8Osc2 = ctx.createOscillator();
+    v8Osc2.type = 'triangle';
+    v8Osc2.frequency.value = 138;
+
+    const packOsc = ctx.createOscillator();
+    packOsc.type = 'sawtooth';
+    packOsc.frequency.value = 110;
+
+    const oscGain = ctx.createGain();
+    oscGain.gain.value = 0.35;
+
+    v8Osc1.connect(oscGain);
+    v8Osc2.connect(oscGain);
+    packOsc.connect(oscGain);
+    oscGain.connect(engineFilter);
+    engineFilter.connect(masterGain);
+    masterGain.connect(ctx.destination);
+
+    v8Osc1.start();
+    v8Osc2.start();
+    packOsc.start();
+
+    nascarAudio.masterGain = masterGain;
+    nascarAudio.engineFilter = engineFilter;
+    nascarAudio.v8Osc1 = v8Osc1;
+    nascarAudio.v8Osc2 = v8Osc2;
+    nascarAudio.packOsc = packOsc;
     nascarAudio.windFilter = windFilter;
     nascarAudio.windGain = windGain;
     nascarAudio.ready = true;
@@ -808,8 +848,8 @@
     const packBaseHz =
       (isRacing ? 76 + activeRatio * 34 : 62 + activeRatio * 26) +
       Math.sin(finalHeat.elapsed * 2.4) * 3.5;
-    const bgMasterVol = isRacing ? 0.42 + packProximity * 0.16 : 0.0001;
-    nascarAudio.masterGain.gain.setTargetAtTime(bgMasterVol, now, 0.1);
+    const bgMasterVol = isRacing ? 0.35 + packProximity * 0.12 : 0.0001;
+    nascarAudio.masterGain.gain.setTargetAtTime(bgMasterVol, now, 0.35);
     nascarAudio.v8Osc1.frequency.setTargetAtTime(packBaseHz, now, 0.07);
     nascarAudio.v8Osc2.frequency.setTargetAtTime(packBaseHz * 1.498, now, 0.07);
     nascarAudio.packOsc.frequency.setTargetAtTime(
@@ -822,7 +862,7 @@
     nascarAudio.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.08);
 
     const windFreq = 480 + speedRatio * 380 + packProximity * 240;
-    const windVol = (isRacing ? 0.035 : 0.022) + speedRatio * 0.035 + packProximity * 0.04;
+    const windVol = (isRacing ? 0.02 : 0.01) + speedRatio * 0.02 + packProximity * 0.02;
     nascarAudio.windFilter.frequency.setTargetAtTime(windFreq, now, 0.08);
     nascarAudio.windGain.gain.setTargetAtTime(windVol, now, 0.08);
   }
@@ -911,6 +951,10 @@
   }
 
   function launchRace() {
+    initNascarAudio();
+    if (nascarAudio.ctx && nascarAudio.ctx.state === 'suspended') {
+      nascarAudio.ctx.resume().catch(() => {});
+    }
     finalHeat.phase = 'RACING';
     finalHeat.launchTimer = 0;
     finalHeat.statusMessage = `GO! • LAP 1/${LAPS_TOTAL} • PIT STOP REQUIRED FOR FUEL`;
