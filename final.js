@@ -693,30 +693,45 @@
     const masterGain = ctx.createGain();
     masterGain.gain.value = 0.0001;
 
+    // Soft-clipping overdrive curve for a gritty V8 exhaust bark
+    const shaper = ctx.createWaveShaper();
+    const curve = new Float32Array(256);
+    const k = 42;
+    for (let i = 0; i < 256; i++) {
+      const x = (i * 2) / 256 - 1;
+      curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+    }
+    shaper.curve = curve;
+    shaper.oversample = '2x';
+
     const engineFilter = ctx.createBiquadFilter();
     engineFilter.type = 'lowpass';
-    engineFilter.frequency.value = 420;
-    engineFilter.Q.value = 1.8;
+    engineFilter.frequency.value = 680;
+    engineFilter.Q.value = 2.6;
 
     const v8Osc1 = ctx.createOscillator();
     v8Osc1.type = 'sawtooth';
-    v8Osc1.frequency.value = 92;
+    v8Osc1.frequency.value = 88;
+    v8Osc1.detune.value = -14;
 
     const v8Osc2 = ctx.createOscillator();
-    v8Osc2.type = 'triangle';
-    v8Osc2.frequency.value = 138;
+    v8Osc2.type = 'sawtooth';
+    v8Osc2.frequency.value = 132;
+    v8Osc2.detune.value = 16;
 
     const packOsc = ctx.createOscillator();
-    packOsc.type = 'sawtooth';
-    packOsc.frequency.value = 110;
+    packOsc.type = 'square';
+    packOsc.frequency.value = 104;
+    packOsc.detune.value = -9;
 
     const oscGain = ctx.createGain();
-    oscGain.gain.value = 0.35;
+    oscGain.gain.value = 0.48;
 
     v8Osc1.connect(oscGain);
     v8Osc2.connect(oscGain);
     packOsc.connect(oscGain);
-    oscGain.connect(engineFilter);
+    oscGain.connect(shaper);
+    shaper.connect(engineFilter);
     engineFilter.connect(masterGain);
     masterGain.connect(ctx.destination);
 
