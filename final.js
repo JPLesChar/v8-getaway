@@ -308,7 +308,7 @@
         ctx.fillRect(-2, 0, 4.5, 8);
       } else if (r.isPlayer) {
         // Player V8 Supercar (Electric blue + bold twin white stripes + chrome supercharger)
-        ctx.fillStyle = '#00ccff';
+        ctx.fillStyle = '#ffaa00';
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -331,15 +331,15 @@
         ctx.fillRect(10.5, -3, 4.5, 6);
       } else if (r.isVIP) {
         // Running VIP Gold Muscle Coupe
-        ctx.fillStyle = '#ead200';
-        ctx.strokeStyle = '#000000';
+        ctx.fillStyle = '#000000';
+        ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.roundRect(-16, -9.5, 32, 19, 4.5);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#1e293b';
+        ctx.fillStyle = '#ffffff';
         ctx.fillRect(4, -6.5, 5.5, 13);
 
         // Gold VIP roof crown emblem
