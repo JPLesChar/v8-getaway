@@ -712,12 +712,12 @@
     const v8Osc1 = ctx.createOscillator();
     v8Osc1.type = 'sawtooth';
     v8Osc1.frequency.value = 72;
-    v8Osc1.detune.value = -6;
+    v8Osc1.detune.value = 0;
 
     const v8Osc2 = ctx.createOscillator();
     v8Osc2.type = 'triangle';
     v8Osc2.frequency.value = 72;
-    v8Osc2.detune.value = 5;
+    v8Osc2.detune.value = 0;
 
     const packOsc = ctx.createOscillator();
     packOsc.type = 'sine';
@@ -866,7 +866,7 @@
     const bgMasterVol = isRacing ? 0.16 + packProximity * 0.06 : 0.0001;
     nascarAudio.masterGain.gain.setTargetAtTime(bgMasterVol, now, 0.35);
     nascarAudio.v8Osc1.frequency.setTargetAtTime(packBaseHz, now, 0.07);
-    nascarAudio.v8Osc2.frequency.setTargetAtTime(packBaseHz * 1.005, now, 0.07);
+    nascarAudio.v8Osc2.frequency.setTargetAtTime(packBaseHz * 0.5, now, 0.07);
     nascarAudio.packOsc.frequency.setTargetAtTime(
       packBaseHz * 2.0,
       now,
