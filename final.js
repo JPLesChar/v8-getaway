@@ -1094,7 +1094,8 @@
         if ((r.passSurgeCooldown || 0) > 0) r.passSurgeCooldown = Math.max(0, r.passSurgeCooldown - dt);
         if ((r.passSurgeTimer || 0) > 0) {
           r.passSurgeTimer = Math.max(0, r.passSurgeTimer - dt);
-          r.speed *= 1.07;
+          const maxSurgeSpeed = (typeof MAX_SPEED !== "undefined" ? MAX_SPEED : r.baseSpeed * 1.18);
+          r.speed = Math.min(maxSurgeSpeed, r.speed * 1.07);
         } else if ((r.passSurgeCooldown || 0) <= 0) {
           for (let j = 0; j < finalHeat.racers.length; j++) {
             const other = finalHeat.racers[j];
