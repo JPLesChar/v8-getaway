@@ -1083,6 +1083,9 @@
     // <-- MOVE THE AI OVERTAKING BLOCK HERE (so it actually runs during RACING!)
     if (!r.isPlayer && finalHeat.phase === 'RACING') {
       r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
+      if (typeof slowBlockerAhead !== "undefined" && slowBlockerAhead && r.laneChangeTimer > 0.1) {
+        r.laneChangeTimer = 0.1;
+      }
       if (r.laneChangeTimer <= 0) {
         r.targetLaneOffset = chooseBestRacingLane(r);
         r.laneChangeTimer = 0.85 + Math.random() * 0.9;
@@ -1250,6 +1253,9 @@
       }
 
       r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
+      if (typeof slowBlockerAhead !== "undefined" && slowBlockerAhead && r.laneChangeTimer > 0.1) {
+        r.laneChangeTimer = 0.1;
+      }
       if (r.laneChangeTimer <= 0) {
         if (blockedAhead) {
           // Pick the clearest of the 3 lanes instead of staying stuck behind a blocker
@@ -1265,7 +1271,8 @@
                 clearance -= 0.6;
               }
             }
-            const score = clearance - Math.abs(lane - desiredLane) * 0.005;
+            const outerBonus = (typeof slowBlockerAhead !== "undefined" && slowBlockerAhead && Math.abs(lane) >= 26) ? 0.85 : 0;
+            const score = clearance + outerBonus - Math.abs(lane - desiredLane) * 0.005;
             if (score > bestScore) {
               bestScore = score;
               bestLane = lane;
@@ -1279,7 +1286,9 @@
       }
 
       // Keep AI locked within the 3-lane racing band
-      r.targetLaneOffset = Math.max(-26, Math.min(26, r.targetLaneOffset));
+      const allowExtreme = ((r.passSurgeTimer || 0) > 0) || (typeof slowBlockerAhead !== "undefined" && slowBlockerAhead);
+      const aiMaxLane = allowExtreme ? 28 : 26;
+      r.targetLaneOffset = Math.max(-aiMaxLane, Math.min(aiMaxLane, r.targetLaneOffset));
       r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 3.2);
 
       const leader = finalHeat.racers.reduce(
