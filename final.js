@@ -696,7 +696,7 @@
     // Gentle saturation curve so the pack rumbles without horror-synth overtones
     const shaper = ctx.createWaveShaper();
     const curve = new Float32Array(256);
-    const k = 8;
+    const k = 2;
     for (let i = 0; i < 256; i++) {
       const x = (i * 2) / 256 - 1;
       curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
