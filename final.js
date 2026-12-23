@@ -1090,6 +1090,26 @@
 
       r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 1.85);
 
+      if (!r.isPlayer && !r.inPit) {
+        if ((r.passSurgeCooldown || 0) > 0) r.passSurgeCooldown = Math.max(0, r.passSurgeCooldown - dt);
+        if ((r.passSurgeTimer || 0) > 0) {
+          r.passSurgeTimer = Math.max(0, r.passSurgeTimer - dt);
+          r.speed *= 1.07;
+        } else if ((r.passSurgeCooldown || 0) <= 0) {
+          for (let j = 0; j < finalHeat.racers.length; j++) {
+            const other = finalHeat.racers[j];
+            if (other === r) continue;
+            const rawDelta = (other.t - r.t + 1) % 1;
+            const signedDelta = rawDelta > 0.5 ? rawDelta - 1 : rawDelta;
+            const alongside = Math.abs(signedDelta) < 0.018 && Math.abs(other.laneOffset - r.laneOffset) < 13;
+            if (alongside && Math.abs(r.targetLaneOffset - r.laneOffset) > 2) {
+              r.passSurgeTimer = 0.55;
+              r.passSurgeCooldown = 2.4;
+              break;
+            }
+          }
+        }
+      }
       for (let i = 0; i < finalHeat.racers.length; i++) {
         const other = finalHeat.racers[i];
         if (other === r || other.finished || other.inPit) continue;
