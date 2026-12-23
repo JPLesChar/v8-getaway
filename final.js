@@ -1202,7 +1202,19 @@
 
       // Aggressive AI: hunt boost pads, pass blocked lanes, draft, and push late
     } else {
-      const THREE_LANES = [-22, 0, 22];
+      let slowBlockerAhead = false;
+      for (const other of finalHeat.racers) {
+        if (other === r || other.finished || other.inPit) continue;
+        let ahead = other.t - r.t;
+        if (ahead < 0) ahead += 1;
+        const laneGap = Math.abs(other.laneOffset - r.laneOffset);
+        const crawling = other.speed < r.speed * 0.72 || (other.fuel !== undefined && other.fuel <= 2);
+        if (ahead > 0.002 && ahead < 0.085 && laneGap < 13 && crawling) {
+          slowBlockerAhead = true;
+          break;
+        }
+      }
+      const THREE_LANES = slowBlockerAhead ? [-28, -10, 10, 28] : [-26, -9, 9, 26];
 
       // Pick a 3-lane line: bias toward an upcoming boost pad if one is close
       let desiredLane = THREE_LANES[Math.abs(r.name.length) % THREE_LANES.length];
