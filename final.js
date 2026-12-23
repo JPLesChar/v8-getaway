@@ -331,19 +331,19 @@
         ctx.fillRect(10.5, -3, 4.5, 6);
       } else if (r.isVIP) {
         // Running VIP Gold Muscle Coupe
-        ctx.fillStyle = '#000000';
-        ctx.strokeStyle = '#ffffff';
+        ctx.fillStyle = '#ff0000';
+        ctx.strokeStyle = '#000000';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.roundRect(-16, -9.5, 32, 19, 4.5);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#000000';
         ctx.fillRect(4, -6.5, 5.5, 13);
 
         // Gold VIP roof crown emblem
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#000000';
         ctx.beginPath();
         ctx.arc(-3, 0, 4.5, 0, Math.PI * 2);
         ctx.fill();
