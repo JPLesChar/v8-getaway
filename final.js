@@ -1364,8 +1364,9 @@
       const amount = Math.floor(Number(pts) || 0);
       if (amount <= 0 || finalHeat.isDemoMode) return;
       if (typeof window.addGameScore === 'function') {
-        window.syncHighScore = (val) => {
-          const next = Math.max(highScore, Math.floor(Number(val) || 0));
+        window.syncHighScore = (val, force = false) => {
+          const numeric = Math.max(0, Math.floor(Number(val) || 0));
+          const next = force ? numeric : Math.max(highScore, numeric);
           if (next !== highScore) {
             highScore = next;
             localStorage.setItem('muscle_heist_high', highScore);
@@ -2111,7 +2112,15 @@
 
         if (entries.length > 0) {
           entries.sort((a, b) => b.score - a.score);
-          finalHeat.highScores = saveHighScores(entries);
+          const synced = normalizeHighScores(entries);
+          finalHeat.highScores = synced;
+          try {
+            localStorage.setItem(HIGH_SCORE_STORAGE_KEY, JSON.stringify(synced));
+            localStorage.setItem('muscle_heist_high', String(synced[0]?.score ?? 0));
+          } catch { }
+          if (typeof window.syncHighScore === 'function') {
+            window.syncHighScore(synced[0]?.score ?? 0, true);
+          }
           window.dispatchEvent(new CustomEvent('v8:highscores-updated', {
             detail: { highScores: finalHeat.highScores }
           }));
