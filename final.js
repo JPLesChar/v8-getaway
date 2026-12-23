@@ -677,12 +677,12 @@
     windSrc.loop = true;
 
     const windFilter = ctx.createBiquadFilter();
-    windFilter.type = 'bandpass';
-    windFilter.frequency.value = 620;
-    windFilter.Q.value = 1.2;
+    windFilter.type = 'lowpass';
+    windFilter.frequency.value = 340;
+    windFilter.Q.value = 0.5;
 
     const windGain = ctx.createGain();
-    windGain.gain.value = 0.06;
+    windGain.gain.value = 0.022;
 
     windSrc.connect(windFilter);
     windFilter.connect(windGain);
@@ -693,10 +693,10 @@
     const masterGain = ctx.createGain();
     masterGain.gain.value = 0.0001;
 
-    // Soft-clipping overdrive curve for a gritty V8 exhaust bark
+    // Gentle saturation curve so the pack rumbles without horror-synth overtones
     const shaper = ctx.createWaveShaper();
     const curve = new Float32Array(256);
-    const k = 42;
+    const k = 8;
     for (let i = 0; i < 256; i++) {
       const x = (i * 2) / 256 - 1;
       curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
@@ -706,26 +706,26 @@
 
     const engineFilter = ctx.createBiquadFilter();
     engineFilter.type = 'lowpass';
-    engineFilter.frequency.value = 680;
-    engineFilter.Q.value = 2.6;
+    engineFilter.frequency.value = 360;
+    engineFilter.Q.value = 0.85;
 
     const v8Osc1 = ctx.createOscillator();
     v8Osc1.type = 'sawtooth';
-    v8Osc1.frequency.value = 88;
-    v8Osc1.detune.value = -14;
+    v8Osc1.frequency.value = 72;
+    v8Osc1.detune.value = -6;
 
     const v8Osc2 = ctx.createOscillator();
-    v8Osc2.type = 'sawtooth';
-    v8Osc2.frequency.value = 132;
-    v8Osc2.detune.value = 16;
+    v8Osc2.type = 'triangle';
+    v8Osc2.frequency.value = 72;
+    v8Osc2.detune.value = 5;
 
     const packOsc = ctx.createOscillator();
-    packOsc.type = 'square';
-    packOsc.frequency.value = 104;
-    packOsc.detune.value = -9;
+    packOsc.type = 'sine';
+    packOsc.frequency.value = 144;
+    packOsc.detune.value = 0;
 
     const oscGain = ctx.createGain();
-    oscGain.gain.value = 0.48;
+    oscGain.gain.value = 0.24;
 
     v8Osc1.connect(oscGain);
     v8Osc2.connect(oscGain);
