@@ -905,7 +905,6 @@
     playCue(440, 0.14, 'triangle', 440, 0.12);
 
     for (const r of finalHeat.racers) {
-      r.speed = 0;
       r.lap = 0;
       r.fuel = 100;
     }
@@ -913,12 +912,13 @@
 
   function launchRace() {
     finalHeat.phase = 'RACING';
+    finalHeat.launchTimer = 0;
     finalHeat.statusMessage = `GO! • LAP 1/${LAPS_TOTAL} • PIT STOP REQUIRED FOR FUEL`;
     playCue(880, 0.28, 'sawtooth', 1174.66, 0.16);
 
     for (const r of finalHeat.racers) {
       r.lap = 1;
-      r.speed = Math.max(r.speed, r.baseSpeed * 0.92);
+      r.speed = Math.max(r.speed, r.baseSpeed * WARMUP_SPEED_MULT);
     }
   }
   function chooseBestRacingLane(r) {
@@ -987,32 +987,6 @@
       }
     }
 
-    if (finalHeat.phase === 'COUNTDOWN') {
-      if (!r.isPlayer && finalHeat.phase === 'RACING') {
-        r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
-        if (r.laneChangeTimer <= 0) {
-          r.targetLaneOffset = chooseBestRacingLane(r);
-          r.laneChangeTimer = 2.2 + Math.random() * 1.8;
-        }
-
-        // Smoothly move into the chosen lane
-        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 1.15);
-
-        // Ease off slightly if boxed in directly behind another car
-        for (let i = 0; i < finalHeat.racers.length; i++) {
-          const other = finalHeat.racers[i];
-          if (other === r || other.finished || other.inPit) continue;
-          const forwardDist = (other.t - r.t + 1) % 1;
-          if (forwardDist > 0 && forwardDist < 0.014 && Math.abs(other.laneOffset - r.laneOffset) < 8) {
-            r.speed = Math.min(r.speed, other.speed * 0.96);
-          }
-        }
-      }
-
-      r.speed = 0;
-      return;
-    }
-
     if (finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN') {
       if (r.isPlayer) {
         const { left, right, throttle, brake } = readPlayerControls();
@@ -1044,15 +1018,6 @@
       ) {
         startCountdown();
       }
-      return;
-    }
-    if (finalHeat.phase === 'COUNTDOWN') {
-      r.speed = 0;
-      return;
-    }
-
-    if (finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN') {
-      // ... keep your existing warmup code untouched ...
       return;
     }
 
@@ -1391,6 +1356,9 @@
         updateRacer(r, clampedDt);
       }
       resolveCarCollisions(clampedDt);
+      for (const r of finalHeat.racers) {
+        updateRacer(r, clampedDt);
+      }
       updateNascarAudio();
       return;
     }
@@ -1409,6 +1377,9 @@
           launchRace();
           return;
         }
+      }
+      for (const r of finalHeat.racers) {
+        updateRacer(r, clampedDt);
       }
       updateNascarAudio();
       return;
