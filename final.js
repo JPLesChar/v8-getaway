@@ -1246,7 +1246,7 @@
       }
 
       // Keep AI locked within the 3-lane racing band
-      r.targetLaneOffset = Math.max(-22, Math.min(22, r.targetLaneOffset));
+      r.targetLaneOffset = Math.max(-28, Math.min(28, r.targetLaneOffset));
       r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 3.2);
 
       const leader = finalHeat.racers.reduce(
@@ -1415,9 +1415,6 @@
         updateRacer(r, clampedDt);
       }
       resolveCarCollisions(clampedDt);
-      for (const r of finalHeat.racers) {
-        updateRacer(r, clampedDt);
-      }
       updateNascarAudio();
       return;
     }
