@@ -3,7 +3,7 @@
   const PIT_DURATION = 1.4; // seconds to refuel
   const FUEL_DRAIN_PER_SEC = 2.2;
   const BOOST_DURATION = 0.85;
-  const WARMUP_SPEED_MULT = 0.42;
+  const WARMUP_SPEED_MULT = 0.58;
   const WARMUP_SPACING = 0.085;
   const RACING_LANES = [-28, -10, 10, 28];
   const AI_DIFFICULTY = 0.98; // 0.92 = easier, 0.98 = balanced Heat 4, 1.04 = tougher
@@ -1032,7 +1032,7 @@
       if (finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN') {
         r.targetLaneOffset = 0;
         r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 2.0);
-        const warmupSpeed = r.baseSpeed * 0.45;
+        const warmupSpeed = r.baseSpeed * 0.62;
         r.speed += (warmupSpeed - r.speed) * Math.min(1, dt * 6);
         r.t = (r.t + r.speed * dt) % 1;
         return;
