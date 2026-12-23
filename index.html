@@ -61,6 +61,30 @@
 
     if (!firebase.apps.length) {
       firebase.initializeApp(firebaseConfig);
+      // Paste this right after firebase.initializeApp(firebaseConfig);
+
+      window.submitHighScoreToFirebase = function (initials, score) {
+        // 1. Double check that Firebase and Database are loaded
+        if (typeof firebase === 'undefined' || !firebase.database) {
+          console.error("Firebase database is not initialized yet.");
+          return;
+        }
+
+        console.log(`Sending score to Firebase... Initials: ${initials}, Score: ${score}`);
+
+        // 2. Push score to your active Realtime Database
+        firebase.database().ref('leaderboard').push({
+          initials: initials,
+          score: score,
+          timestamp: Date.now() // Helpful for sorting ties!
+        })
+          .then(() => {
+            console.log("High score successfully saved to the cloud leaderboard!");
+          })
+          .catch((error) => {
+            console.error("Cloud save failed:", error);
+          });
+      };
     }
   </script>
 
