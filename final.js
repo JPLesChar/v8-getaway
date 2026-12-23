@@ -781,7 +781,7 @@
     gain.connect(ctx.destination);
 
     osc.start(now);
-    osc.stop(now + 0.52);
+    osc.stop(now + 0.30);
   }
 
   function triggerPitWrench() {
