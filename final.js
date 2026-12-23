@@ -983,11 +983,30 @@
   function chooseBestRacingLane(r) {
     if (r.inPit) return -34;
 
+    let slowBlocker = null;
+    for (let j = 0; j < finalHeat.racers.length; j++) {
+      const other = finalHeat.racers[j];
+      if (other === r || other.finished || other.inPit) continue;
+      const forwardDist = (other.t - r.t + 1) % 1;
+      const laneGap = Math.abs(other.laneOffset - r.laneOffset);
+      const outOfGas = other.fuel !== undefined && other.fuel <= 2;
+      const crawling = other.speed < r.speed * 0.75 || outOfGas;
+      if (forwardDist > 0.002 && forwardDist < 0.095 && laneGap < 13 && crawling) {
+        slowBlocker = other;
+        break;
+      }
+    }
+
+    const baseLanes = Array.isArray(RACING_LANES) ? RACING_LANES : [-26, -10, 10, 26];
+    const lanes = slowBlocker
+      ? [...new Set([-28, 28, ...baseLanes])]
+      : baseLanes;
+
     let bestLane = r.targetLaneOffset !== undefined ? r.targetLaneOffset : r.laneOffset;
     let bestScore = -Infinity;
 
-    for (let i = 0; i < RACING_LANES.length; i++) {
-      const candidateLane = RACING_LANES[i];
+    for (let i = 0; i < lanes.length; i++) {
+      const candidateLane = lanes[i];
       let clearAhead = 1.0;
       let sideBlocked = false;
 
@@ -999,22 +1018,30 @@
         const backwardDist = (r.t - other.t + 1) % 1;
         const laneDiff = Math.abs(other.laneOffset - candidateLane);
 
-        // Don't merge sideways into a car right beside us
-        if (laneDiff < 9 && (forwardDist < 0.016 || backwardDist < 0.016)) {
+        // Don't merge sideways into a car right beside us, unless swinging around a dead cruiser
+        if (!slowBlocker && laneDiff < 9 && (forwardDist < 0.016 || backwardDist < 0.016)) {
           sideBlocked = true;
           break;
         }
 
-        // Check traffic ahead in this lane
-        if (laneDiff < 9 && forwardDist < 0.065) {
-          clearAhead = Math.min(clearAhead, forwardDist / 0.065);
+        // Check traffic ahead in this lane; penalize slow/out-of-gas cruisers harder
+        if (laneDiff < 10 && forwardDist < 0.085) {
+          const otherCrawling = other.speed < r.speed * 0.75 || (other.fuel !== undefined && other.fuel <= 2);
+          const laneClear = Math.min(clearAhead, forwardDist / 0.085);
+          clearAhead = otherCrawling ? Math.min(laneClear - 0.65, clearAhead) : laneClear;
         }
       }
 
       if (sideBlocked) continue;
 
-      const stayBonus = Math.abs(candidateLane - r.laneOffset) < 4 ? 0.12 : 0;
-      const score = clearAhead + stayBonus;
+      const stayBonus = (!slowBlocker && Math.abs(candidateLane - r.laneOffset) < 4) ? 0.12 : 0;
+      let outerPassBonus = 0;
+      if (slowBlocker && Math.abs(candidateLane) >= 28) {
+        const oppositeSide = Math.sign(candidateLane) !== Math.sign(slowBlocker.laneOffset || 0);
+        outerPassBonus = oppositeSide ? 1.1 : 0.75;
+      }
+
+      const score = clearAhead + stayBonus + outerPassBonus;
 
       if (score > bestScore) {
         bestScore = score;
