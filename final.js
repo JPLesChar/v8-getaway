@@ -1016,8 +1016,8 @@
     if (finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN') {
       if (r.isPlayer) {
         const { left, right, throttle, brake } = readPlayerControls();
-        if (left) r.targetLaneOffset = Math.max(-31, r.targetLaneOffset - 36 * dt);
-        if (right) r.targetLaneOffset = Math.min(31, r.targetLaneOffset + 36 * dt);
+        if (left) r.targetLaneOffset = Math.max(-31, r.targetLaneOffset - 42 * dt);
+        if (right) r.targetLaneOffset = Math.min(31, r.targetLaneOffset + 42 * dt);
         r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 2.4);
 
         let warmupMult = WARMUP_SPEED_MULT;
@@ -1120,9 +1120,9 @@
       // Crisp final-lap handling: hold your chosen line, match late-lap pace, and accelerate snappily
       const { left, right, throttle, brake } = readPlayerControls();
       const minLeftOffset = (r.t >= 0.72 && r.t <= 0.86 && (r.pitCooldown || 0) <= 0) ? -34 : -31;
-      if (left) r.targetLaneOffset = Math.max(minLeftOffset, r.targetLaneOffset - 36 * dt);
+      if (left) r.targetLaneOffset = Math.max(minLeftOffset, r.targetLaneOffset - 42 * dt);
 
-      if (right) r.targetLaneOffset = Math.min(31, r.targetLaneOffset + 36 * dt);
+      if (right) r.targetLaneOffset = Math.min(31, r.targetLaneOffset + 42 * dt);
       if (!left && !right) {
         // Gentle settle only when very close to the center groove so lines stay planted
         if (Math.abs(r.targetLaneOffset) < 6) {
