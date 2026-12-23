@@ -30,7 +30,7 @@
 
     <div class="canvas-wrap">
       <button id="btn-fullscreen" type="button">Fullscreen</button>
-<div id="game-stage"><canvas id="gameCanvas" width="442" height="510"></canvas></div>
+      <div id="game-stage"><canvas id="gameCanvas" width="442" height="510"></canvas></div>
       <div id="overlay" class="overlay">
         <h2 id="overlay-title">HIGHWAY CHASE</h2>
         <p id="overlay-sub">PRESS [SPACE] OR TAP TO START</p>
@@ -50,26 +50,25 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script>
-  const firebaseConfig = {
-    apiKey: "PASTE_YOUR_REAL_API_KEY_HERE", 
-    authDomain: "v8-getaway.firebaseapp.com",
-    databaseURL: "https://v8-getaway-default-rtdb.firebaseio.com", 
-    projectId: "v8-getaway",
-    storageBucket: "v8-getaway.firebasestorage.app",
-    messagingSenderId: "168255289582",
-    appId: "PASTE_YOUR_APP_ID_HERE" 
-  };
+    const firebaseConfig = {
+      apiKey: "AIzaSy...",
+      authDomain: "v8-getaway.firebaseapp.com",
+      projectId: "v8-getaway",
+      storageBucket: "v8-getaway.firebasestorage.app",
+      messagingSenderId: "168255289582",
+      appId: "1:168255289582:web:abcdef1234567890" // <-- This is your App ID!
+    };
 
-  if (!firebase.apps.length) {
-    firebase.initializeApp(firebaseConfig);
-  }
-</script>
-  
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+  </script>
+
   <script src="demo.js"></script>
   <script src="script.js"></script>
   <script src="autopilot-booster.js"></script>
   <script src="final.js"></script>
-<script src="fullscreen.js"></script>
+  <script src="fullscreen.js"></script>
 
   <script>
     if ('serviceWorker' in navigator) {
