@@ -1924,18 +1924,18 @@
     wrap.hidden = true;
     wrap.innerHTML =
       '<div class="v8-mi-card" role="dialog" aria-label="Enter initials">' +
-        '<div class="v8-mi-title">NEW HIGH SCORE!</div>' +
-        '<div class="v8-mi-score" id="v8-mi-score">SCORE: 0</div>' +
-        '<div class="v8-mi-slots">' +
-          [0, 1, 2].map((i) =>
-            '<div class="v8-mi-col" data-idx="' + i + '">' +
-              '<button type="button" class="v8-mi-btn" data-dir="1" aria-label="Next character ' + (i + 1) + '">&#9650;</button>' +
-              '<button type="button" class="v8-mi-slot" aria-label="Character ' + (i + 1) + '">A</button>' +
-              '<button type="button" class="v8-mi-btn" data-dir="-1" aria-label="Previous character ' + (i + 1) + '">&#9660;</button>' +
-            '</div>'
-          ).join('') +
-        '</div>' +
-        '<button type="button" class="v8-mi-submit" id="v8-mi-submit">SAVE SCORE</button>' +
+      '<div class="v8-mi-title">NEW HIGH SCORE!</div>' +
+      '<div class="v8-mi-score" id="v8-mi-score">SCORE: 0</div>' +
+      '<div class="v8-mi-slots">' +
+      [0, 1, 2].map((i) =>
+        '<div class="v8-mi-col" data-idx="' + i + '">' +
+        '<button type="button" class="v8-mi-btn" data-dir="1" aria-label="Next character ' + (i + 1) + '">&#9650;</button>' +
+        '<button type="button" class="v8-mi-slot" aria-label="Character ' + (i + 1) + '">A</button>' +
+        '<button type="button" class="v8-mi-btn" data-dir="-1" aria-label="Previous character ' + (i + 1) + '">&#9660;</button>' +
+        '</div>'
+      ).join('') +
+      '</div>' +
+      '<button type="button" class="v8-mi-submit" id="v8-mi-submit">SAVE SCORE</button>' +
       '</div>';
 
     ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click'].forEach((evt) => {
@@ -1954,7 +1954,7 @@
         const next = (pos + delta + MOBILE_INITIALS_CHARS.length) % MOBILE_INITIALS_CHARS.length;
         finalHeat.entryInitials[idx] = MOBILE_INITIALS_CHARS[next];
         finalHeat.highScoreTimer = 15;
-        if (navigator.vibrate) { try { navigator.vibrate(10); } catch {} }
+        if (navigator.vibrate) { try { navigator.vibrate(10); } catch { } }
         syncMobileInitialsOverlay();
       };
 
@@ -2076,23 +2076,23 @@
       if (key === 'Enter') {
         e.preventDefault();
 
-        // 1. Grab the 3 letters the player entered
         const initials = finalHeat.entryInitials.join('');
-        // 2. Grab the score
         const score = finalHeat.finalRunScore ?? finalHeat.pendingScore ?? window.getGameScore?.() ?? 0;
 
-        // 3. Commit locally as usual
+        // 1. Commit locally as usual
         commitHighScoreEntry();
 
-        // 4. Send to Firebase (we will write this function in the next step!)
-        submitHighScoreToFirebase(initials, score);
+        // 2. Safely try sending to Firebase (no crash if it's offline/blocked!)
+        if (typeof window.submitHighScoreToFirebase === 'function') {
+          window.submitHighScoreToFirebase(initials, score);
+        } else {
+          console.warn("submitHighScoreToFirebase is not defined. High score saved locally only.");
+        }
 
         return true;
       }
-    } else {
-      console.warn("Firebase global object is not loaded yet.");
-    }
-  }
+    } // Closes: if (finalHeat.phase === 'NAME_ENTRY')
+  } // Closes: function handleHighScoreKeyDown(e)
 
   function loadGlobalHighScoresFromFirebase() {
     if (typeof firebase === 'undefined' || !firebase.database) return;
