@@ -1170,7 +1170,7 @@
     if (r.pitCooldown > 0) r.pitCooldown = Math.max(0, r.pitCooldown - dt);
 
     const inPitZone = r.t >= 0.72 && r.t <= 0.86;
-    const playerSteeredToPit = r.isPlayer && inPitZone && r.laneOffset < -25;
+    const playerSteeredToPit = r.isPlayer && inPitZone && r.laneOffset < -31;
     const wantsPit =
       (r.pitCooldown || 0) <= 0 &&
       inPitZone &&
