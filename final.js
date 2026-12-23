@@ -972,7 +972,7 @@
     if (r.isPaceLeader) {
       if (finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN') {
         r.targetLaneOffset = 0;
-        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6);
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 2.0);
         const warmupSpeed = r.baseSpeed * 0.62;
         r.speed += (warmupSpeed - r.speed) * Math.min(1, dt * 6);
         r.t = (r.t + r.speed * dt) % 1;
@@ -992,11 +992,11 @@
         r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
         if (r.laneChangeTimer <= 0) {
           r.targetLaneOffset = chooseBestRacingLane(r);
-          r.laneChangeTimer = 1.6 + Math.random() * 1.4;
+          r.laneChangeTimer = 2.2 + Math.random() * 1.8;
         }
 
         // Smoothly move into the chosen lane
-        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 2.2);
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 1.15);
 
         // Ease off slightly if boxed in directly behind another car
         for (let i = 0; i < finalHeat.racers.length; i++) {
@@ -1016,16 +1016,16 @@
     if (finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN') {
       if (r.isPlayer) {
         const { left, right, throttle, brake } = readPlayerControls();
-        if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 42 * dt);
-        if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 42 * dt);
-        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 4.8);
+        if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 26 * dt);
+        if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 26 * dt);
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 2.4);
 
         let warmupMult = WARMUP_SPEED_MULT;
         if (throttle) warmupMult += 0.12;
         if (brake) warmupMult -= 0.12;
         r.speed += (r.baseSpeed * warmupMult - r.speed) * Math.min(1, dt * 7.5);
       } else {
-        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 6);
+        r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 2.0);
         r.speed += (r.baseSpeed * WARMUP_SPEED_MULT - r.speed) * Math.min(1, dt * 6);
       }
 
@@ -1061,10 +1061,10 @@
       r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
       if (r.laneChangeTimer <= 0) {
         r.targetLaneOffset = chooseBestRacingLane(r);
-        r.laneChangeTimer = 0.28 + Math.random() * 0.22;
+        r.laneChangeTimer = 2.0 + Math.random() * 1.8;
       }
 
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 2.2);
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 1.15);
 
       for (let i = 0; i < finalHeat.racers.length; i++) {
         const other = finalHeat.racers[i];
@@ -1091,7 +1091,7 @@
     if (wantsPit || r.inPit) {
       r.inPit = true;
       r.targetLaneOffset = -34; // inner pit lane
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 8);
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 3.0);
       r.speed = Math.max(0.04, r.speed - dt * 0.35);
 
       if (Math.abs(r.laneOffset - (-34)) < 6) {
@@ -1120,9 +1120,9 @@
       // Crisp final-lap handling: hold your chosen line, match late-lap pace, and accelerate snappily
       const { left, right, throttle, brake } = readPlayerControls();
       const minLeftOffset = (r.t >= 0.72 && r.t <= 0.86 && (r.pitCooldown || 0) <= 0) ? -34 : -23;
-      if (left) r.targetLaneOffset = Math.max(minLeftOffset, r.targetLaneOffset - 42 * dt);
+      if (left) r.targetLaneOffset = Math.max(minLeftOffset, r.targetLaneOffset - 26 * dt);
 
-      if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 42 * dt);
+      if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 26 * dt);
       if (!left && !right) {
         // Gentle settle only when very close to the center groove so lines stay planted
         if (Math.abs(r.targetLaneOffset) < 6) {
@@ -1130,7 +1130,7 @@
         }
       }
 
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 4.8);
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 2.4);
 
       // Player slipstream drafting: tuck behind a car ahead for a speed surge
       let playerDrafting = false;
@@ -1218,7 +1218,7 @@
         } else {
           r.targetLaneOffset = desiredLane;
         }
-        r.laneChangeTimer = 0.28 + Math.random() * 0.22;
+        r.laneChangeTimer = 2.0 + Math.random() * 1.8;
       }
 
       // Keep AI locked within the 3-lane racing band
