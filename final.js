@@ -5,7 +5,7 @@
   const BOOST_DURATION = 0.85;
   const WARMUP_SPEED_MULT = 0.58;
   const WARMUP_SPACING = 0.085;
-  const RACING_LANES = [-18, -6, 6, 18];
+  const RACING_LANES = [-28, -10, 10, 28];
   const AI_DIFFICULTY = 0.98; // 0.92 = easier, 0.98 = balanced Heat 4, 1.04 = tougher
 
   const finalHeat = {
@@ -1016,8 +1016,8 @@
     if (finalHeat.phase === 'WARMUP' || finalHeat.phase === 'COUNTDOWN') {
       if (r.isPlayer) {
         const { left, right, throttle, brake } = readPlayerControls();
-        if (left) r.targetLaneOffset = Math.max(-23, r.targetLaneOffset - 36 * dt);
-        if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 36 * dt);
+        if (left) r.targetLaneOffset = Math.max(-31, r.targetLaneOffset - 36 * dt);
+        if (right) r.targetLaneOffset = Math.min(31, r.targetLaneOffset + 36 * dt);
         r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 2.4);
 
         let warmupMult = WARMUP_SPEED_MULT;
@@ -1119,10 +1119,10 @@
     } else if (r.isPlayer) {
       // Crisp final-lap handling: hold your chosen line, match late-lap pace, and accelerate snappily
       const { left, right, throttle, brake } = readPlayerControls();
-      const minLeftOffset = (r.t >= 0.72 && r.t <= 0.86 && (r.pitCooldown || 0) <= 0) ? -34 : -23;
+      const minLeftOffset = (r.t >= 0.72 && r.t <= 0.86 && (r.pitCooldown || 0) <= 0) ? -34 : -31;
       if (left) r.targetLaneOffset = Math.max(minLeftOffset, r.targetLaneOffset - 36 * dt);
 
-      if (right) r.targetLaneOffset = Math.min(23, r.targetLaneOffset + 36 * dt);
+      if (right) r.targetLaneOffset = Math.min(31, r.targetLaneOffset + 36 * dt);
       if (!left && !right) {
         // Gentle settle only when very close to the center groove so lines stay planted
         if (Math.abs(r.targetLaneOffset) < 6) {
