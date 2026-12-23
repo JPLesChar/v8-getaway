@@ -1119,7 +1119,11 @@
         if (other === r || other.finished || other.inPit) continue;
         const forwardDist = (other.t - r.t + 1) % 1;
         if (forwardDist > 0 && forwardDist < 0.014 && Math.abs(other.laneOffset - r.laneOffset) < 8) {
-          r.speed = Math.min(r.speed, other.speed * 0.96);
+          const otherCrawling = (other.fuel !== undefined && other.fuel <= 2) || other.speed < r.speed * 0.72;
+          const aiBypassBrake = !r.isPlayer && ((r.passSurgeTimer || 0) > 0 || otherCrawling);
+          if (!aiBypassBrake) {
+            r.speed = Math.min(r.speed, other.speed * 0.96);
+          }
         }
       }
     }
