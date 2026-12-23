@@ -1083,7 +1083,19 @@
     // <-- MOVE THE AI OVERTAKING BLOCK HERE (so it actually runs during RACING!)
     if (!r.isPlayer && finalHeat.phase === 'RACING') {
       r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
-      if (typeof slowBlockerAhead !== "undefined" && slowBlockerAhead && r.laneChangeTimer > 0.1) {
+      let hasSlowBlocker = false;
+      for (let j = 0; j < finalHeat.racers.length; j++) {
+        const other = finalHeat.racers[j];
+        if (other === r || other.finished || other.inPit) continue;
+        const ahead = (other.t - r.t + 1) % 1;
+        const laneGap = Math.abs(other.laneOffset - r.laneOffset);
+        const crawling = other.speed < r.speed * 0.72 || (other.fuel !== undefined && other.fuel <= 2);
+        if (ahead > 0.002 && ahead < 0.085 && laneGap < 13 && crawling) {
+          hasSlowBlocker = true;
+          break;
+        }
+      }
+      if (hasSlowBlocker && r.laneChangeTimer > 0.1) {
         r.laneChangeTimer = 0.1;
       }
       if (r.laneChangeTimer <= 0) {
@@ -1257,7 +1269,19 @@
       }
 
       r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
-      if (typeof slowBlockerAhead !== "undefined" && slowBlockerAhead && r.laneChangeTimer > 0.1) {
+      let hasSlowBlocker = false;
+      for (let j = 0; j < finalHeat.racers.length; j++) {
+        const other = finalHeat.racers[j];
+        if (other === r || other.finished || other.inPit) continue;
+        const ahead = (other.t - r.t + 1) % 1;
+        const laneGap = Math.abs(other.laneOffset - r.laneOffset);
+        const crawling = other.speed < r.speed * 0.72 || (other.fuel !== undefined && other.fuel <= 2);
+        if (ahead > 0.002 && ahead < 0.085 && laneGap < 13 && crawling) {
+          hasSlowBlocker = true;
+          break;
+        }
+      }
+      if (hasSlowBlocker && r.laneChangeTimer > 0.1) {
         r.laneChangeTimer = 0.1;
       }
       if (r.laneChangeTimer <= 0) {
