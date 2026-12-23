@@ -762,19 +762,19 @@
     const filter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
 
-    osc.type = 'sawtooth';
-    const startFreq = 260 + Math.min(90, relSpeed * 60);
+    osc.type = 'triangle';
+    const startFreq = 190 + Math.min(65, relSpeed * 45);
     osc.frequency.setValueAtTime(startFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(startFreq * 0.46, now + 0.48);
+    osc.frequency.exponentialRampToValueAtTime(startFreq * 0.68, now + 0.26);
 
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(950, now);
-    filter.frequency.exponentialRampToValueAtTime(320, now + 0.48);
-    filter.Q.value = 2.0;
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(640, now);
+    filter.frequency.exponentialRampToValueAtTime(210, now + 0.26);
+    filter.Q.value = 0.7;
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.11, now + 0.14);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+    gain.gain.linearRampToValueAtTime(0.055, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
 
     osc.connect(filter);
     filter.connect(gain);
@@ -863,21 +863,21 @@
     const packBaseHz =
       (isRacing ? 76 + activeRatio * 34 : 62 + activeRatio * 26) +
       Math.sin(finalHeat.elapsed * 2.4) * 3.5;
-    const bgMasterVol = isRacing ? 0.35 + packProximity * 0.12 : 0.0001;
+    const bgMasterVol = isRacing ? 0.16 + packProximity * 0.06 : 0.0001;
     nascarAudio.masterGain.gain.setTargetAtTime(bgMasterVol, now, 0.35);
     nascarAudio.v8Osc1.frequency.setTargetAtTime(packBaseHz, now, 0.07);
-    nascarAudio.v8Osc2.frequency.setTargetAtTime(packBaseHz * 1.498, now, 0.07);
+    nascarAudio.v8Osc2.frequency.setTargetAtTime(packBaseHz * 1.005, now, 0.07);
     nascarAudio.packOsc.frequency.setTargetAtTime(
-      packBaseHz * 1.18 + Math.cos(finalHeat.elapsed * 3.7) * 5.5,
+      packBaseHz * 2.0,
       now,
       0.09
     );
 
-    const cutoff = (isWarmup ? 300 : 260) + activeRatio * 190 + packProximity * 160;
+    const cutoff = (isWarmup ? 240 : 220) + activeRatio * 160 + packProximity * 100;
     nascarAudio.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.08);
 
-    const windFreq = 480 + speedRatio * 380 + packProximity * 240;
-    const windVol = (isRacing ? 0.02 : 0.01) + speedRatio * 0.02 + packProximity * 0.02;
+    const windFreq = 260 + speedRatio * 220 + packProximity * 110;
+    const windVol = (isRacing ? 0.012 : 0.006) + speedRatio * 0.01 + packProximity * 0.008;
     nascarAudio.windFilter.frequency.setTargetAtTime(windFreq, now, 0.08);
     nascarAudio.windGain.gain.setTargetAtTime(windVol, now, 0.08);
   }
