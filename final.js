@@ -1085,10 +1085,10 @@
       r.laneChangeTimer = (r.laneChangeTimer || 0) - dt;
       if (r.laneChangeTimer <= 0) {
         r.targetLaneOffset = chooseBestRacingLane(r);
-        r.laneChangeTimer = 2.0 + Math.random() * 1.8;
+        r.laneChangeTimer = 0.85 + Math.random() * 0.9;
       }
 
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 1.15);
+      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 1.85);
 
       for (let i = 0; i < finalHeat.racers.length; i++) {
         const other = finalHeat.racers[i];
@@ -1242,11 +1242,11 @@
         } else {
           r.targetLaneOffset = desiredLane;
         }
-        r.laneChangeTimer = 2.0 + Math.random() * 1.8;
+        r.laneChangeTimer = 0.85 + Math.random() * 0.9;
       }
 
       // Keep AI locked within the 3-lane racing band
-      r.targetLaneOffset = Math.max(-18, Math.min(18, r.targetLaneOffset));
+      r.targetLaneOffset = Math.max(-26, Math.min(26, r.targetLaneOffset));
       r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 3.2);
 
       const leader = finalHeat.racers.reduce(
