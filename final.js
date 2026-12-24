@@ -469,6 +469,7 @@
       : buildGridRoster();
 
     finalHeat.active = true;
+    if (typeof document !== 'undefined') document.body.classList.add('final-heat-controls');
     initNascarAudio();
     finalHeat.phase = 'WARMUP';
     finalHeat.elapsed = 0;
@@ -541,6 +542,7 @@
       });
 
       finalHeat.active = true;
+    if (typeof document !== 'undefined') document.body.classList.add('final-heat-controls');
       finalHeat.phase = 'WARMUP';
       // ... remaining start() state initialization ...
     }
@@ -1881,6 +1883,7 @@
       nascarAudio.masterGain.gain.setTargetAtTime(0.0001, nascarAudio.ctx.currentTime, 0.05);
     }
     finalHeat.active = false;
+    if (typeof document !== 'undefined') document.body.classList.remove('final-heat-controls');
     if (nascarAudio && nascarAudio.ctx && nascarAudio.masterGain) {
       nascarAudio.masterGain.gain.setTargetAtTime(0.0001, nascarAudio.ctx.currentTime, 0.05);
     }
@@ -1980,6 +1983,7 @@
     if (typeof finalHeat !== 'object' || !finalHeat) return null;
 
     finalHeat.active = true;
+    if (typeof document !== 'undefined') document.body.classList.add('final-heat-controls');
     initHighScoreFlow(fakeScore);
 
     return {

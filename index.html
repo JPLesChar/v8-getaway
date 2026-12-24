@@ -10,6 +10,23 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#10141d">
   <link rel="stylesheet" href="style.css">
+<style id="final-heat-wheel-style">
+  #final-wheel-icon {
+    display: none;
+    pointer-events: none;
+    user-select: none;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.75;
+  }
+  body.final-heat-controls #btn-up,
+  body.final-heat-controls #btn-down {
+    display: none;
+  }
+  body.final-heat-controls #final-wheel-icon {
+    display: inline-flex;
+  }
+</style>
 </head>
 
 
@@ -41,6 +58,15 @@
       <button id="btn-up" type="button">UP</button>
       <div class="touch-row">
         <button id="btn-left" type="button">LEFT</button>
+        <span id="final-wheel-icon" class="final-wheel-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="2" />
+            <line x1="3.4" y1="10" x2="10" y2="10" />
+            <line x1="14" y1="10" x2="20.6" y2="10" />
+            <line x1="12" y1="14" x2="12" y2="21" />
+          </svg>
+        </span>
         <button id="btn-down" type="button">DOWN</button>
         <button id="btn-right" type="button">RIGHT</button>
       </div>
