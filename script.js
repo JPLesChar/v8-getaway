@@ -974,7 +974,9 @@ window.addEventListener('pointerdown', (e) => {
   lastStartTap = now;
 
   initAudio();
-  startNewGame();
+  requestAnimationFrame(() => {
+    startNewGame();
+  });
 });
 
 
