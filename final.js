@@ -1509,6 +1509,30 @@
       if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - clampedDt);
     }
 
+      const paceLeader = Array.isArray(finalHeat.racers)
+
+        ? finalHeat.racers.find((r) => r.isPaceLeader || r.isPolice)
+
+        : null;
+
+      const vipCar = Array.isArray(finalHeat.racers)
+
+        ? finalHeat.racers.find((r) => r.isVIP)
+
+        : null;
+
+      if (vipCar && paceLeader && !vipCar.warmupPenaltyApplied && (((vipCar.t - paceLeader.t + 1.5) % 1) - 0.5) > 0.015 && (((vipCar.t - paceLeader.t + 1.5) % 1) - 0.5) < 0.25) {
+
+        vipCar.warmupPenaltyApplied = true;
+
+        vipCar.penaltyLaps = (vipCar.penaltyLaps || 0) + 1;
+
+        vipCar.lap = (vipCar.lap || 1) - 1;
+
+        finalHeat.statusMessage = 'VIP JUMPED WARM-UP - 1-LAP PENALTY';
+
+      }
+
     if (finalHeat.phase === 'WARMUP') {
       for (const r of finalHeat.racers) {
         updateRacer(r, clampedDt);
@@ -1679,11 +1703,10 @@
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '12px sans-serif';
-    ctx.fillText(
-      `${finalHeat.statusMessage}  |  A/D or ←/→: Lane • W/S or ↑/↓: Pace • P/Shift: Pit`,
-      30,
-      58
-    );
+    const vipRacer = Array.isArray(finalHeat.racers) ? finalHeat.racers.find((r) => r.isVIP) : null;
+    const showPenaltyHud = finalHeat.phase === 'RACING' && (player.lap || 0) >= 1;
+  const vipHudTag = (showPenaltyHud && vipRacer && vipRacer.penaltyLaps > 0) ? '  |  VIP: PENALTY -' + vipRacer.penaltyLaps + 'L' : '';
+    ctx.fillText(`${finalHeat.statusMessage}  |  A/D or ←/→: Lane • W/S or ↑/↓: Pace • P/Shift: Pit` + vipHudTag, 30, 58);
     ctx.restore();
   }
 
