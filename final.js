@@ -1722,7 +1722,7 @@
     const racers = Array.isArray(finalHeat.racers) ? finalHeat.racers : [];
     const player = racers.find((r) => r.isPlayer);
     const vip = racers.find((r) => r.isVIP);
-    const finishPhases = ['FINISHED', 'PODIUM', 'NAME_ENTRY', 'HIGH_SCORES'];
+    const finishPhases = ['FINISHED', 'FINISH', 'PODIUM', 'RESULTS', 'GAME_OVER', 'NAME_ENTRY', 'HIGH_SCORES'];
 
     if (finishPhases.includes(finalHeat.phase) || (player && player.finished)) {
       return { name: 'CHECKERED', color: '#f8fafc', label: 'CHECKERED FLAG' };
@@ -1996,8 +1996,10 @@
 
     if (finalHeat.phase === 'PODIUM') {
       drawPodium(ctx, canvas);
+      drawFlagmanStand(ctx, canvas);
     } else if (finalHeat.phase === 'NAME_ENTRY' || finalHeat.phase === 'HIGH_SCORES') {
       drawHighScoreOverlay(ctx, canvas);
+      drawFlagmanStand(ctx, canvas);
     }
 
     ctx.restore();
