@@ -1718,6 +1718,91 @@
     ctx.restore();
   }
 
+  function getActiveRaceFlag() {
+    if (finalHeat.phase === 'FINISHED' || finalHeat.phase === 'PODIUM') {
+      return { name: 'CHECKERED', color: '#f8fafc', label: 'CHECKERED FLAG' };
+    }
+    if (finalHeat.phase !== 'RACING') {
+      return { name: 'NONE', color: null, label: '' };
+    }
+    const racers = Array.isArray(finalHeat.racers) ? finalHeat.racers : [];
+    const player = racers.find((r) => r.isPlayer);
+    const vip = racers.find((r) => r.isVIP);
+    const leaderLap = racers.reduce((max, r) => Math.max(max, r.lap || 0), 0);
+
+    if (leaderLap >= LAPS_TOTAL) {
+      return { name: 'WHITE', color: '#f8fafc', label: 'WHITE FLAG' };
+    }
+    if (vip && vip.penaltyLaps > 0 && player && (player.lap || 0) === 1) {
+      return { name: 'BLACK', color: '#0f172a', label: 'BLACK FLAG - VIP' };
+    }
+    const hazard = racers.some(
+      (r) => !r.inPit && !r.finished && ((r.fuel !== undefined && r.fuel <= 2) || r.speed < 0.04)
+    );
+    if (hazard) {
+      return { name: 'YELLOW', color: '#facc15', label: 'CAUTION' };
+    }
+    return { name: 'GREEN', color: '#22c55e', label: 'GREEN FLAG' };
+  }
+
+  function drawFlagmanStand(ctx, canvas, nowSec = performance.now() * 0.001) {
+    const flag = getActiveRaceFlag();
+    const pt = getTrackPoint(0, 46, canvas);
+    ctx.save();
+    ctx.translate(pt.x, pt.y);
+
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(-10, -8, 20, 16);
+    ctx.strokeRect(-10, -8, 20, 16);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(0, -1, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (flag.name !== 'NONE') {
+      const wave = Math.sin(nowSec * 9.5) * 0.28;
+      ctx.save();
+      ctx.translate(4, -3);
+      ctx.rotate(-0.35 + wave);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(18, -14);
+      ctx.stroke();
+
+      const fx = 16, fy = -13, fw = 18, fh = 12;
+      if (flag.name === 'CHECKERED') {
+        const cols = 4, rows = 3, cw = fw / cols, ch = fh / rows;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            ctx.fillStyle = (r + c) % 2 === 0 ? '#f8fafc' : '#0f172a';
+            ctx.fillRect(fx + c * cw, fy + r * ch, cw, ch);
+          }
+        }
+      } else {
+        ctx.fillStyle = flag.color;
+        ctx.fillRect(fx, fy, fw, fh);
+        if (flag.name === 'BLACK') {
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(fx, fy, fw, fh);
+        }
+      }
+      ctx.restore();
+
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = flag.name === 'BLACK' ? '#f8fafc' : flag.color;
+      ctx.fillText(flag.label, 0, 20);
+    }
+
+    ctx.restore();
+  }
+
   function drawPodium(ctx, canvas) {
     ctx.save();
     ctx.fillStyle = 'rgba(2, 6, 23, 0.84)';
@@ -1897,6 +1982,7 @@
     drawTrack(ctx, canvas);
     drawInnerOvalHUD(ctx, canvas);
     drawCars(ctx, canvas);
+    drawFlagmanStand(ctx, canvas);
     drawHud(ctx, canvas);
     drawCountdownOverlay(ctx, canvas);
 
