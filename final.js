@@ -1756,9 +1756,9 @@
     return { name: 'GREEN', color: '#22c55e', label: 'GREEN FLAG' };
   }
 
-  function drawFlagmanStand(ctx, canvas, nowSec = performance.now() * 0.001) {
+  function drawFlagmanStand(ctx, canvas, nowSec = performance.now() * 0.001, anchorOverride = null) {
     const flag = getActiveRaceFlag();
-    const pt = getTrackPoint(0, -48, canvas);
+    const pt = anchorOverride || getTrackPoint(0, -48, canvas);
     ctx.save();
     ctx.translate(pt.x, pt.y);
 
@@ -1996,12 +1996,13 @@
     drawHud(ctx, canvas);
     drawCountdownOverlay(ctx, canvas);
 
+    const endFlagAnchor = { x: canvas.width * 0.5, y: canvas.height * 0.88 };
     if (finalHeat.phase === 'PODIUM') {
       drawPodium(ctx, canvas);
-      drawFlagmanStand(ctx, canvas);
+      drawFlagmanStand(ctx, canvas, performance.now() * 0.001, endFlagAnchor);
     } else if (finalHeat.phase === 'NAME_ENTRY' || finalHeat.phase === 'HIGH_SCORES') {
       drawHighScoreOverlay(ctx, canvas);
-      drawFlagmanStand(ctx, canvas);
+      drawFlagmanStand(ctx, canvas, performance.now() * 0.001, endFlagAnchor);
     }
 
     ctx.restore();
