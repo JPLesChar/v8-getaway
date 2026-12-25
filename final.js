@@ -1747,7 +1747,7 @@
 
   function drawFlagmanStand(ctx, canvas, nowSec = performance.now() * 0.001) {
     const flag = getActiveRaceFlag();
-    const pt = getTrackPoint(0, 46, canvas);
+    const pt = getTrackPoint(0, -48, canvas);
     ctx.save();
     ctx.translate(pt.x, pt.y);
 
