@@ -1129,10 +1129,18 @@
       }
       if (r.laneChangeTimer <= 0) {
         r.targetLaneOffset = chooseBestRacingLane(r);
-        r.laneChangeTimer = 0.85 + Math.random() * 0.9;
+        r.laneChangeTimer = 1.6 + Math.random() * 1.2;
       }
 
-      r.laneOffset += (r.targetLaneOffset - r.laneOffset) * Math.min(1, dt * 1.85);
+      // Smooth, rate-limited lateral steering so AI arcs naturally instead of snapping
+      const laneDelta = r.targetLaneOffset - r.laneOffset;
+      const maxLateralStep = (r.isVIP ? 26 : 22) * dt;
+      const easedStep = laneDelta * Math.min(1, dt * 1.1);
+      if (Math.abs(easedStep) > maxLateralStep) {
+        r.laneOffset += Math.sign(laneDelta) * maxLateralStep;
+      } else {
+        r.laneOffset += easedStep;
+      }
 
       if (!r.isPlayer && !r.inPit) {
         if ((r.passSurgeCooldown || 0) > 0) r.passSurgeCooldown = Math.max(0, r.passSurgeCooldown - dt);
