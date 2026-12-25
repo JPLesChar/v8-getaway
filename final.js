@@ -1739,7 +1739,7 @@
     if (leaderLap >= totalLaps) {
       return { name: 'WHITE', color: '#f8fafc', label: 'WHITE FLAG' };
     }
-    if (vip && vip.penaltyLaps > 0 && (!player || (player.lap || 0) <= 1)) {
+    if (vip && vip.penaltyLaps > 0 && player && (player.lap || 0) >= 1) {
       return { name: 'BLACK', color: '#0f172a', label: 'BLACK FLAG - VIP' };
     }
     const hazard = racers.some((r) => {
