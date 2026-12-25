@@ -1001,8 +1001,8 @@
 
     const baseLanes = Array.isArray(RACING_LANES) ? RACING_LANES : [-26, -10, 10, 26];
     const lanes = slowBlocker
-      ? [...new Set([-28, 28, ...baseLanes])]
-      : baseLanes;
+      ? [...new Set([-31, -28, 28, 31, ...baseLanes])]
+      : [...new Set([-31, 31, ...baseLanes])];
 
     let bestLane = r.targetLaneOffset !== undefined ? r.targetLaneOffset : r.laneOffset;
     let bestScore = -Infinity;
