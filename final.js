@@ -473,6 +473,7 @@
     initNascarAudio();
     finalHeat.phase = 'WARMUP';
     finalHeat.elapsed = 0;
+    finalHeat.blackFlagUntil = 0;
     finalHeat.countdownValue = 3;
     finalHeat.countdownTimer = 0;
     finalHeat.podium = [];
@@ -1532,6 +1533,7 @@
     if (vipCar && paceLeader && !vipCar.warmupPenaltyApplied && (((vipCar.t - paceLeader.t + 1.5) % 1) - 0.5) > 0.015 && (((vipCar.t - paceLeader.t + 1.5) % 1) - 0.5) < 0.25) {
 
       vipCar.warmupPenaltyApplied = true;
+      finalHeat.blackFlagUntil = (finalHeat.elapsed || 0) + 6;
 
       vipCar.penaltyLaps = (vipCar.penaltyLaps || 0) + 1;
 
@@ -1712,7 +1714,7 @@
     ctx.fillStyle = '#94a3b8';
     ctx.font = '12px sans-serif';
     const vipRacer = Array.isArray(finalHeat.racers) ? finalHeat.racers.find((r) => r.isVIP) : null;
-    const showPenaltyHud = finalHeat.phase === 'RACING' && (player.lap || 0) >= 1;
+    const showPenaltyHud = finalHeat.phase === 'RACING' && (finalHeat.elapsed || 0) <= (finalHeat.blackFlagUntil || 0);
     const vipHudTag = (showPenaltyHud && vipRacer && vipRacer.penaltyLaps > 0) ? '  |  VIP: PENALTY -' + vipRacer.penaltyLaps + 'L' : '';
     ctx.fillText(`${finalHeat.statusMessage}  |  A/D or ←/→: Lane • W/S or ↑/↓: Pace • P/Shift: Pit` + vipHudTag, 30, 58);
     ctx.restore();
@@ -1739,7 +1741,7 @@
     if (leaderLap >= totalLaps) {
       return { name: 'WHITE', color: '#f8fafc', label: 'WHITE FLAG' };
     }
-    if (vip && vip.penaltyLaps > 0 && player && (player.lap || 0) >= 1) {
+    if (vip && vip.penaltyLaps > 0 && (finalHeat.elapsed || 0) <= (finalHeat.blackFlagUntil || 0)) {
       return { name: 'BLACK', color: '#0f172a', label: 'BLACK FLAG - VIP' };
     }
     const hazard = racers.some((r) => {
