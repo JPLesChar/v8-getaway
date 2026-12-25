@@ -401,7 +401,7 @@
       isVIP: true,
       isPolice: false,
       color: '#facc15',
-      baseSpeed: 0.105
+      baseSpeed: 0.104
     });
 
     // Exact 3 Rival Gangster Skull Cruisers from Heats 1-3
