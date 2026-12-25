@@ -1719,26 +1719,35 @@
   }
 
   function getActiveRaceFlag() {
-    if (finalHeat.phase === 'FINISHED' || finalHeat.phase === 'PODIUM') {
+    const racers = Array.isArray(finalHeat.racers) ? finalHeat.racers : [];
+    const player = racers.find((r) => r.isPlayer);
+    const vip = racers.find((r) => r.isVIP);
+    const finishPhases = ['FINISHED', 'PODIUM', 'NAME_ENTRY', 'HIGH_SCORES'];
+
+    if (finishPhases.includes(finalHeat.phase) || (player && player.finished)) {
       return { name: 'CHECKERED', color: '#f8fafc', label: 'CHECKERED FLAG' };
     }
     if (finalHeat.phase !== 'RACING') {
       return { name: 'NONE', color: null, label: '' };
     }
-    const racers = Array.isArray(finalHeat.racers) ? finalHeat.racers : [];
-    const player = racers.find((r) => r.isPlayer);
-    const vip = racers.find((r) => r.isVIP);
+
+    const totalLaps = (typeof LAPS_TOTAL !== 'undefined')
+      ? LAPS_TOTAL
+      : (finalHeat.totalLaps || 3);
     const leaderLap = racers.reduce((max, r) => Math.max(max, r.lap || 0), 0);
 
-    if (leaderLap >= LAPS_TOTAL) {
+    if (leaderLap >= totalLaps) {
       return { name: 'WHITE', color: '#f8fafc', label: 'WHITE FLAG' };
     }
-    if (vip && vip.penaltyLaps > 0 && player && (player.lap || 0) === 1) {
+    if (vip && vip.penaltyLaps > 0 && (!player || (player.lap || 0) <= 1)) {
       return { name: 'BLACK', color: '#0f172a', label: 'BLACK FLAG - VIP' };
     }
-    const hazard = racers.some(
-      (r) => !r.inPit && !r.finished && ((r.fuel !== undefined && r.fuel <= 2) || r.speed < 0.04)
-    );
+    const hazard = racers.some((r) => {
+      if (r.inPit || r.finished) return false;
+      const lowFuel = r.fuel !== undefined && r.fuel <= 5;
+      const slowSpeed = r.baseSpeed ? r.speed < r.baseSpeed * 0.65 : r.speed < 0.06;
+      return lowFuel || slowSpeed;
+    });
     if (hazard) {
       return { name: 'YELLOW', color: '#facc15', label: 'CAUTION' };
     }
@@ -1763,18 +1772,16 @@
     ctx.fill();
 
     if (flag.name !== 'NONE') {
-      const wave = Math.sin(nowSec * 9.5) * 0.28;
+      // Static, upright flag on a clean pole — easy to read at a glance
       ctx.save();
-      ctx.translate(4, -3);
-      ctx.rotate(-0.35 + wave);
       ctx.strokeStyle = '#cbd5e1';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(18, -14);
+      ctx.moveTo(0, -8);
+      ctx.lineTo(0, -30);
       ctx.stroke();
 
-      const fx = 16, fy = -13, fw = 18, fh = 12;
+      const fx = 1, fy = -30, fw = 24, fh = 15;
       if (flag.name === 'CHECKERED') {
         const cols = 4, rows = 3, cw = fw / cols, ch = fh / rows;
         for (let r = 0; r < rows; r++) {
@@ -1783,14 +1790,15 @@
             ctx.fillRect(fx + c * cw, fy + r * ch, cw, ch);
           }
         }
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(fx, fy, fw, fh);
       } else {
         ctx.fillStyle = flag.color;
         ctx.fillRect(fx, fy, fw, fh);
-        if (flag.name === 'BLACK') {
-          ctx.strokeStyle = '#f8fafc';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(fx, fy, fw, fh);
-        }
+        ctx.strokeStyle = flag.name === 'BLACK' ? '#f8fafc' : 'rgba(15,23,42,0.45)';
+        ctx.lineWidth = 1.25;
+        ctx.strokeRect(fx, fy, fw, fh);
       }
       ctx.restore();
 
