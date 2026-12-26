@@ -1,4 +1,4 @@
-# 🏁 V8 Getaway <img width="512" height="512" alt="image" src="https://github.com/user-attachments/assets/75bf65de-d1b3-4aaf-9f74-1ebeb7c3d0b1" />
+# 🏁 V8 Getaway <img width="100" height="100" alt="image" src="https://github.com/user-attachments/assets/75bf65de-d1b3-4aaf-9f74-1ebeb7c3d0b1" />
 
 **Outrun the patrol. Survive 3 heats. Beat the cheating VIP.**
 
